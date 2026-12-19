@@ -160,6 +160,18 @@ B服：`张三`，可输入 `张三`、`张`、`三`
 - 复刻的 SS 活动。输入 `SSReopen-<关卡前缀>` ，可一次性刷完该活动的全部普通关，如 `SSReopen-IC`。
 
 :::  
+::: field strict_auto_deploy  
+@type boolean  
+@default false  
+@optional  
+指定关卡单次代理。须提供单关 `stage`，设置 `times` 和 `series` 为 `1`，`medicine`、`medicine_expire_days` 和 `stone` 为 `0`。开战前核对关卡编号和代理状态，`CE-5`、`CE-6`、`LS-5`、`LS-6` 不互相替代。  
+:::  
+::: field current_map_only  
+@type boolean  
+@default false  
+@optional  
+仅在已打开的关卡地图中左右滑动，通过 OCR 查找 `stage`。仅可与 `strict_auto_deploy: true` 一起使用。无需关卡专用导航配置，不会返回终端或切换难度。请传入地图上显示的编号（如 `OF-2`），不加 `-NORMAL` 或 `-HARD`。无法确认关卡时该任务失败。  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

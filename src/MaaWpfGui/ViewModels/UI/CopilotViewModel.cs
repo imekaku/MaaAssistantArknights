@@ -101,7 +101,10 @@ public partial class CopilotViewModel : Screen
     /// <summary>
     /// Gets the view models of log items.
     /// </summary>
-    public ObservableCollection<LogItemViewModel> LogItemViewModels { get; } = [];
+    [PropertyDependsOn(nameof(CopilotTabIndex))]
+    public ObservableCollection<LogItemViewModel> LogItemViewModels => IsAutoDeploy ? _autoDeployLogs : _copilotLogs;
+
+    private readonly ObservableCollection<LogItemViewModel> _copilotLogs = [];
 
     /// <summary>
     /// Gets the file items for TreeView.
@@ -124,8 +127,16 @@ public partial class CopilotViewModel : Screen
         // 静态使用提示只参与界面展示，不进通知历史，也不算停滞计时器的输出活动
         DisplayLog(LocalizationHelper.GetString("Copilot.Usage.Tip"), showTime: false, logToFile: false);
         _runningState = RunningState.Instance;
+        Instances.AsstProxy.OnTaskStatusChanged += OnAutoDeployStatusChanged;
+        Instances.AsstProxy.AsstSubTaskMsgEvent += OnAutoDeploySubTask;
+        _runningState.StateChanged += OnAutoDeployRunStateChanged;
         LocalizationHelper.LanguageChanged += () => {
             DisplayName = LocalizationHelper.GetString("Copilot.Title");
+            foreach (var item in AutoDeployItems)
+            {
+                item.RefreshLocalization();
+            }
+
             SupportUnitUsageList.RefreshLocalization();
             ModuleMapping = BuildModuleMapping();
             foreach (var item in UserAdditionalItems)
@@ -278,7 +289,7 @@ public partial class CopilotViewModel : Screen
     private int _copilotTabIndex = 0;
 
     /// <summary>
-    /// Gets or sets 作业类型，0：主线/故事集/SS 1：保全派驻 2：悖论模拟 3：其他活动
+    /// Gets or sets 作业类型，0：主线/故事集/SS 1：保全派驻 2：悖论模拟 3：其他活动 4：代理指挥
     /// </summary>
     public int CopilotTabIndex
     {
@@ -860,7 +871,7 @@ public partial class CopilotViewModel : Screen
     [PropertyDependsOn(nameof(CopilotTabIndex))]
     public bool UseCopilotList
     {
-        get => _useCopilotList;
+        get => !IsAutoDeploy && _useCopilotList;
         set {
             if (value)
             {
@@ -1652,7 +1663,7 @@ public partial class CopilotViewModel : Screen
     [UsedImplicitly]
     public void DropFile(object sender, DragEventArgs e)
     {
-        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (IsAutoDeploy || !e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             return;
         }
@@ -2118,12 +2129,10 @@ public partial class CopilotViewModel : Screen
             return;
         }
 
-        var userAdditional = ParseUserAdditionals();
-
         bool ret;
         try
         {
-            ret = await AppendAndStartCopilotAsync(userAdditional);
+            ret = IsAutoDeploy ? StartAutoDeploy() : await AppendAndStartCopilotAsync(ParseUserAdditionals());
         }
         catch (Exception ex)
         {
@@ -2152,6 +2161,11 @@ public partial class CopilotViewModel : Screen
 
     private async Task<bool> ValidateStartAsync()
     {
+        if (IsAutoDeploy)
+        {
+            return PrepareAutoDeploy();
+        }
+
         if (EffectiveOperBoxAssist && !CanUseOperBoxAssist)
         {
             AddLog(LocalizationHelper.GetString("Copilot.OperboxAssistRequiresYituliuData"), UiLogColor.Error, showTime: false);
@@ -2541,7 +2555,7 @@ public partial class CopilotViewModel : Screen
     [UsedImplicitly]
     public void KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter)
+        if (IsAutoDeploy || e.Key != Key.Enter)
         {
             return;
         }

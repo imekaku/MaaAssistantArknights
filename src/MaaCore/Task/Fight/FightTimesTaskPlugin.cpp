@@ -23,6 +23,12 @@ bool asst::FightTimesTaskPlugin::verify(AsstMsg msg, const json::value& details)
     }
     else if (task.ends_with("StartButton2")) {
         m_has_used_medicine = false;
+        // 放弃行动等流程会返还开始次数。单次代理进入战斗后，禁止再次开战。
+        if (m_strict_auto_deploy) {
+            if (auto process = dynamic_cast<ProcessTask*>(m_task_ptr)) {
+                process->set_times_limit("StartButton1", 0).set_times_limit("StartButton2", 0);
+            }
+        }
     }
     else if (task.ends_with("CloseStonePage")) {
         m_is_medicine_exhausted = true;
@@ -38,6 +44,15 @@ bool asst::FightTimesTaskPlugin::verify(AsstMsg msg, const json::value& details)
         return true;
     }
     return false;
+}
+
+bool asst::FightTimesTaskPlugin::on_run_fails()
+{
+    // 普通插件失败不会阻止点击开始行动；单次代理无法确认倍率时必须跳过本关。
+    if (m_strict_auto_deploy && m_cur_retry == m_retry_times) {
+        m_task_ptr->set_enable(false);
+    }
+    return true;
 }
 
 bool asst::FightTimesTaskPlugin::_run()
@@ -70,7 +85,8 @@ bool asst::FightTimesTaskPlugin::_run()
 
     auto sanity_cost = analyze_sanity_cost(image);
     auto series = analyze_stage_series(image);
-    if (sanity_cost.value_or(-1) < 0 || (series && (*series < 1 || *series > 10))) [[unlikely]] {
+    if (sanity_cost.value_or(-1) < 0 || (m_strict_auto_deploy && !series) || (series && (*series < 1 || *series > 10)))
+        [[unlikely]] {
         Log.error(__FUNCTION__, "unable to analyze sanity cost or series");
         callback(AsstMsg::SubTaskExtraInfo, fight);
         return false;

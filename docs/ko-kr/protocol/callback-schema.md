@@ -442,6 +442,9 @@ typedef void(ASST_CALL* AsstApiCallback)(AsstMsgId msg, const char* details_json
 
 #### 자주 사용되는 `what` 및 `details` 필드
 
+- `AutoDeployResult`  
+  `Fight`에서 `current_map_only`를 활성화한 경우 드롭 통계와 별도로 전달되는 작전 결과입니다. `details.stage.stageCode`가 지정한 스테이지 번호와 일치하고 `details.stars`가 `3`인 경우에만 별 3개 클리어로 판정합니다.
+
 - `StageDrops`  
   노드 재료 드롭 정보. `details` 필드 구조는 다음과 같습니다:
   - `drops` (array, required): 이번에 식별된 드롭 재료, 배열의 각 항목:

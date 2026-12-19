@@ -1441,6 +1441,8 @@ public class AsstProxy
         }
     }
 
+    private static bool IsAutoDeploy(string? taskChain) => taskChain == "Fight" && RunningState.Instance.Owner == RunOwner.Copilot;
+
     private void ProcTaskChainMsg(AsstMsg msg, JObject details)
     {
         string taskChain = details["taskchain"]?.ToString() ?? string.Empty;
@@ -1463,6 +1465,7 @@ public class AsstProxy
         }
 
         bool isCopilotTaskChain = taskChain is "Copilot" or "SSSCopilot";
+        bool isAutoDeploy = IsAutoDeploy(taskChain);
 
         switch (msg)
         {
@@ -1485,6 +1488,12 @@ public class AsstProxy
 
                     // details.details.error 为 Core 侧 TaskExceptionKind 名，普通识别错误无此字段
                     var exceptionKind = details["details"]?["error"]?.ToString();
+                    if (isAutoDeploy && exceptionKind is null)
+                    {
+                        // 该关的具体失败原因已通过 OnTaskStatusChanged 记录到代理指挥列表。
+                        break;
+                    }
+
                     var localizedTaskChain = LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain));
                     if (exceptionKind == "GpuDeviceRemoved")
                     {
@@ -1518,6 +1527,12 @@ public class AsstProxy
 
             case AsstMsg.TaskChainStart:
                 {
+                    if (isAutoDeploy)
+                    {
+                        UpdateTaskStatus(taskId, TaskStatus.InProgress);
+                        break;
+                    }
+
                     _taskChainStartTimes[taskId] = Stopwatch.GetTimestamp();
                     var taskIndex = Instances.TaskQueueViewModel.TaskItemViewModels.FirstOrDefault(i => i.TaskIds.Contains(taskId))?.Index ?? -1;
                     var task = taskIndex >= 0 && taskIndex < ConfigFactory.CurrentConfig.TaskQueue.Count
@@ -1539,6 +1554,12 @@ public class AsstProxy
 
             case AsstMsg.TaskChainCompleted:
                 {
+                    if (isAutoDeploy)
+                    {
+                        UpdateTaskStatus(taskId, TaskStatus.Completed);
+                        break;
+                    }
+
                     var completionLog = LocalizationHelper.GetString("Asst.TaskQueue.CompleteTask");
                     var taskTimeLog = _taskChainStartTimes.Remove(taskId, out var startTime)
                         ? LocalizationHelper.GetStringFormat("Asst.TaskQueue.TaskTime", Stopwatch.GetElapsedTime(startTime).ToString(@"h\h\ m\m\ s\s"))
@@ -1716,8 +1737,11 @@ public class AsstProxy
                 }
                 else if (runOwner == RunOwner.Copilot)
                 {
-                    var message = LocalizationHelper.GetString("Asst.TaskQueue.CompleteTask") + LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain));
-                    Instances.NotificationService.Notify(NotificationSource.Copilot, new(NotificationKind.TaskComplete, message, message));
+                    var (message, hasErrors) = isAutoDeploy
+                        ? Instances.CopilotViewModel.GetAutoDeploySummary()
+                        : (LocalizationHelper.GetString("Asst.TaskQueue.CompleteTask") + LocalizationHelper.GetString(TaskChainLocalizationKey(taskChain)), false);
+                    var kind = hasErrors ? NotificationKind.TaskCompleteWithErrors : NotificationKind.TaskComplete;
+                    Instances.NotificationService.Notify(NotificationSource.Copilot, new(kind, message, message));
                 }
 
                 if (buyWine)
@@ -1882,6 +1906,12 @@ public class AsstProxy
                 }
 
             case "RecognizeDrops":
+                if (IsAutoDeploy((string?)details["taskchain"]))
+                {
+                    Instances.CopilotViewModel.AddLog(LocalizationHelper.GetString("Asst.Drop.RecognitionError"), UiLogColor.Warning);
+                    break;
+                }
+
                 Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("Asst.Drop.RecognitionError"), UiLogColor.Error);
                 break;
 
@@ -2059,6 +2089,12 @@ public class AsstProxy
                     {
                         case "StartButton2":
                         case "AnnihilationConfirm":
+                            if (IsAutoDeploy((string?)details["taskchain"]))
+                            {
+                                // 代理指挥队列按编号单独记录开战状态。
+                                break;
+                            }
+
                             StringBuilder missionStartLogBuilder = new();
                             if (FightSetting.FightReport is null)
                             {
@@ -2437,9 +2473,20 @@ public class AsstProxy
                         dropOutput += $"\n{LocalizationHelper.GetString("TaskQueue.Annihilation.Mode")} : {limit[0]} / {limit[1]}";
                     }
 
-                    Instances.TaskQueueViewModel.AddLog(dropOutput,
-                        toolTip: dropsForTooltip.CreateMaterialDropTooltip(),
-                        updateCardImage: true);
+                    if (IsAutoDeploy(taskChain))
+                    {
+                        // 无掉落关的编号会被掉落统计替换成 _INVALID_，关卡结果由 AutoDeployResult 单独报告。
+                        if (stageCode != "_INVALID_")
+                        {
+                            Instances.CopilotViewModel.AddLog(dropOutput);
+                        }
+                    }
+                    else
+                    {
+                        Instances.TaskQueueViewModel.AddLog(dropOutput,
+                            toolTip: dropsForTooltip.CreateMaterialDropTooltip(),
+                            updateCardImage: true);
+                    }
 
                     AchievementTrackerHelper.Instance.AddProgressToGroup(AchievementIds.SanitySpenderGroup, curTimes > 0 ? curTimes : 1);
 

@@ -23,6 +23,10 @@ public:
 
     virtual bool set_params(const json::value& params) override;
 
+private:
+    bool set_current_map_only(bool enable);
+    bool m_current_map_only = false;
+
 protected:
     std::shared_ptr<ProcessTask> m_start_up_task_ptr = nullptr;
     std::shared_ptr<StageNavigationTask> m_stage_navigation_task_ptr = nullptr;

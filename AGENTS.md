@@ -1,82 +1,63 @@
 # MAA 开发约定
 
-按 [贡献指南](docs/zh-cn/develop/development.md) 提交改动。提交前按 `.pre-commit-config.yaml` 的 `files` / `types` 运行本次改动命中的格式化钩子，避免扩大 diff 或留下定时 CI 的额外格式修复提交。
+- [贡献指南](docs/zh-cn/develop/development.md)：PR 目标为 `dev-v2`。`pr-checker.yml` 逐条检查提交前缀（如 `fix:`、`docs:`）并拒绝 merge commit。不要加 `Co-Authored-By`，日常改动不写 CHANGELOG。
+- 提交前在根目录跑 `prek run --files <改动文件...>`（或 `pre-commit run --files ...`）。Markdown 用 markdownlint-cli2，不用 Prettier 或按 120 列重排。
+- Windows 正式版和 Nightly 独立打包。改完整包或发布流程须同步 `.github/workflows/ci.yml` 和 `release-nightly-ota.yml`。
 
-界面文案、代码注释、文档正文（含代码块内注释）的角引号统一用半角 ｢｣，禁止全角「」；代码块内字符串值保留游戏原文，名称自带全角引号的（如召唤物「逍遥」）维持全角不动。空格要求约束中文与日文文案（两者原生使用全角引号，空格用于模拟其占位）：与文字相邻时 ｢ 前、｣ 后各加一个空格，相邻角引号短语（｣ ｢）之间加空格，与标点相邻时不加（斜杠除外，其前后是否加空格跟随同场景既有文案），紧贴 Markdown 语法边界（链接方括号、加粗星号）时同样不加；韩文、英文不额外添加角引号空格，韩文与助词直接接续，英文引号旁的空格即其本来的单词间距。
+## 构建与验证
+
+- 先 `git submodule update --init src/MaaUtils`（Windows 另加 `3rdparty/EmulatorExtras`），再 `python3 tools/maadeps-download.py`。脚本依赖 MaaUtils，默认检测本机；显式参数如 `arm64-osx`、`x64-windows`。
+- `src/maa-cli`、`src/MaaMacGui`、`test` 是独立子模块。`test/` 是 MaaTestSet；手动工作流 `unit-tests.yml` 引用的 `unit_test/` 在本分支不存在。
+- 桌面预设共用 `build/`。Linux/macOS 用 CMake ≥ 3.31（预设格式 v10）和 Ninja；Windows 用 CMake ≥ 4.2 和 VS 2026，`windows-x64-clang` 仅供 clangd。
+- 本地用 Debug。例：`cmake --preset linux-x64` → `cmake --build --preset linux-x64-Debug --target MaaCore`。其他平台见 `cmake --list-presets=all`。MaaCore 用 `GLOB_RECURSE` 收集源文件，增删后重跑配置。
+- macOS arm64 冒烟测试：`cmake --preset smoke-test` → `cmake --build --preset smoke-test` → `cmake --install build --config Debug`。改资源后重跑安装，测试读取 `install/resource/`。
+- 单服跑 `./install/smoke_test YoStarJP`，五服跑 `sh tools/SmokeTesting/run_tests.sh`（日志在 `install/debug/`）。只验证资源加载和实例创建，不连接模拟器。外服参数和 `TaskData::syntax_check` 仅在 Debug 生效。
+- Windows 用 `build/bin/Debug/MaaCore.dll` 离线验证截图：`python tools/maa_core_eval.py --mode report --tasks BattleStageName 1.png`，外服加 `--global YoStarJP` 等。
+
+## MaaCore 与任务资源
+
+- C API：`include/AsstCaller.h` → `src/MaaCore/AsstCaller.cpp`。新增对外任务在 `Assistant.cpp` 的 `Assistant::append_task` 注册，按 `TaskType` 分派到 `Task/Interface/` 下的 `set_params`。
+- 流程跳转用[任务协议](docs/zh-cn/protocol/task-schema.md)的 `next`，不要手工串联 `ProcessTask`。`#self` 指当前任务，`A#next` 展开 A 的后继，`A#back` 得到 A。白名单外的自定义字段 `xxx` 须配 `xxx_Doc`。
+- `AsstLoadResource` 接收 `resource/` 的**父目录**。例如从仓库根目录加载日服，先传 `.`，再传 `resource/global/YoStarJP`。WPF 还会在基础资源和外服资源后分别加载缓存，见 `AsstProxy.LoadResource()`。
+- `TaskData::load` 递归合并 `resource/tasks/**/*.json`，同一层跨文件重名会失败。外服同名任务按字段覆盖；显式写 `baseTask` 会替换原定义，可用 `"baseTask": "#none"` 避免继承旧字段。
+- 干员名、关卡名、数字的 OCR 纠错数据在 `resource/tasks/hotfix/ocr_replace.json`，`sync-resource.yml` 自动更新版本。改 `battle_data.json`、`item_index.json` 等生成逻辑看 `tools/ResourceUpdater/main.cpp`。
+- 增删或替换 OCR `inference.onnx` 后，按 `tools/OcrNcnnConverter/convert_ocr_ncnn.py` 指定的 pnnx 版本运行该脚本并提交 `resource_android/`；加 `--check` 可免安装 pnnx 校验。
 
 ## C++（MaaCore）
 
-- C++ 格式化用 `python tools/ClangFormatter/clang-formatter.py --input=<改动文件或其所在子目录>`；`--input` 接受单文件或递归目录，clang-format 版本以 `.pre-commit-config.yaml` 为准。5 位以上整数字面量加千分位撇（`65'535`，勿照抄旧写法）。
-- 日志用 `"Utils/Logger.hpp"`，流式写法如 `LogWarn << __FUNCTION__ << "msg" << var`；等级宏为 `LogDebug` / `LogTrace` / `LogInfo` / `LogWarn` / `LogError`（展开为 `Log.info_()` 等流式入口），正文一律英文。旧代码中 `Log.info("x", var)` 变参函数式写法勿照抄。合理使用 `__FUNCTION__`、`LogTraceFunction` 标注当前函数，避免手动在日志中标记。避免匿名命名空间，会导致在日志中输出为 `<anonymous namespace>`，不利于定位。
-- 字符串一律 UTF-8 `std::string`，中文裸写、禁 `u8""` 前缀；文件路径必须经 `asst::utils::path()` 或 `"xxx"_p` 字面量构造，仅 Win32 API 边界转 `to_osstring`。
-- 错误处理返回 `bool` / `std::optional` / 空指针并记日志，常规任务与配置链路不用异常。
-- 避免返回裸指针，如有需要，使用引用或智能指针；引用返回值须保证生命周期，禁止返回局部变量引用。
-- Json 序列化用 `meojson`，`#include <meojson/json.hpp>`。简单结构可考虑使用 `MEO_JSONIZATION` 宏生成序列化函数，如有复杂需求则需手写 `to_json` / `check_json` / `from_json`。检查 Json 字段、类型、范围、枚举值等，应在 `check_json` 中完成，`from_json` 返回 false 则会直接抛出异常，目前无返回 false 的情况。meojson 支持枚举的忽略大小写反序列化，但是如有 `_` 分隔符，则需要手动编写 `json::_reflection::enum_name_storage` 进行映射。
-- 业务流程参照 `docs/zh-cn/protocol/task-schema.md` 合理使用任务链，不应手动调用 ProcessTask 并拼接任务流来实现 `next`。
+- 格式化单文件用 `python3 tools/ClangFormatter/clang-formatter.py --input=<文件>`，clang-format 版本跟随钩子。五位以上整数写作 `65'535`。
+- 用 UTF-8 `std::string`，不用 `u8""`。路径用 `asst::utils::path()` 或 `"xxx"_p`，仅在 Win32 边界转 `to_osstring`。
+- `Utils/Logger.hpp` 用英文流式日志，如 `LogWarn << __FUNCTION__ << "msg" << var`。避免匿名命名空间影响日志定位。任务和配置错误记日志并返回失败值，避免抛异常。
+- `meojson` 简单结构用 `MEO_JSONIZATION`；手写时在 `check_json` 做类型、范围和枚举校验，别靠 `from_json` 返回 false 报错。枚举名与下划线形式的 JSON 值不匹配时特化 `json::_reflection::enum_name_storage`。
 
 ## C# / WPF（MaaWpfGui）
 
-- 新 `.cs` 文件必须带 `stylecop.json` 模板规定的版权头，`file=` 值须等于实际文件名。
-- 构建开启警告即错误与 XML 文档校验（`GenerateDocumentationFile`）：cref 指向不存在的成员、注释里的裸 `&`/`<`/`>`、写了 `<summary>` 却漏 `<param>`/`<returns>` 都会直接挡构建；不强制写文档，但写了就必须完整。
-- MVVM 框架是 Stylet：对话框 VM 继承 `Screen`，Root 用 `Conductor<Screen>.Collection.OneActive`，UserControl 子模型与列表项继承 `PropertyChangedBase`，配置树类继承 `NotifyPropertyChangedWithValue`；交互用 `Command="{s:Action 方法名}"` 直绑 VM 方法，不自建 ICommand。
+- 单独构建 GUI（.NET 10）：`dotnet build src/MaaWpfGui/MaaWpfGui.csproj -c Debug -r win-x64`。勿用不带 `-r` 的 `-o` 覆盖自包含目录。此命令不构建 MaaCore；输出的 `resource/` 链接到源码目录。
+- 纯 UI 验证用 `build\bin\Debug\MAA.exe --skip-core-init`，此模式禁用任务。遇 MSB3026/MSB3021 先检查该构建目录下的 MAA 进程。
+- 新 `.cs` 按 `stylecop.json` 加版权头，`file=` 与文件名一致。警告按错误处理；XML 文档可省，写了须补齐参数、返回值和有效 `cref`。
+- `App.xaml` 启动 Stylet。服务在 `Main/Bootstrapper.cs` 的 `ConfigureIoC` 注册，经 `Instances` 访问。GUI 调内核从 `Main/AsstProxy.cs` 追到 `Services/MaaService.cs` 的原生声明。
+- `Views` 与 `ViewModels` 命名空间镜像，`XxxView` 配 `XxxViewModel`，`XxxUserControl` 配 `XxxUserControlModel`。交互用 `{s:Action 方法名}`，切回 UI 用 `Execute.OnUIThread*`。
+- Fody 按 `PropertyChanged.FilterType` 织入通知。`MaaWpfGui.Configuration` 配置类用自动属性，普通 VM 用 `SetAndNotify`。
 - 派生属性标 `[PropertyDependsOn(nameof(X))]` 并在构造函数调 `PropertyDependsOnUtility.InitializePropertyDependencies(this)`。
-- `MaaWpfGui.Configuration.` 命名空间内的类用纯 auto-property（Fody PropertyChanged 织入通知），命名空间外织入不生效，必须手动 `SetAndNotify`，否则 UI 静默不刷新。
-- 配置持久化与迁移归口 `ConfigFactory`（全局 `Root.Gui.X`、当前档案 `CurrentConfig.X`，保存自动防抖）；GUI 设置值的读取一律走 `SettingsViewModel.XxxSettings.X`（设置 VM 属性与配置双向同步，static 属性类型名限定），直取 `CurrentConfig` 仅限 `TaskQueue` 任务对象（多任务间切换当前设置需直读配置，其余设置一律走设置 VM）；新任务类型须在 `BaseTask` 注册 `[JsonDerivedType(typeof(XxxTask), typeDiscriminator: nameof(XxxTask))]`；所有设置参数不应当直接存储 json / 字符串格式的 json 值，应当解析为对应的任务对象或配置对象，存储为对应的对象类型。
-- 服务在 Bootstrapper 用 StyletIoC 显式注册，跨对象取用走 `Instances.Xxx` 静态定位器，不做构造函数注入。
-- 回 UI 线程用 Stylet 的 `Execute.OnUIThread`（异步）、`Execute.OnUIThreadAsync`（异步）返回 Task 或 `Execute.OnUIThreadSync`（同步）；纯后台链路 await 加 `ConfigureAwait(false)`，后续要碰 UI 的不加。
-- 自定义浮层（`Popup`）的点外部关闭一律用 `PopupDismissController`（`Styles/Properties/PopupDismissController.cs`，Popup 保持 `StaysOpen="True"`），开合手感与 ComboBox 一致，用法参照 MenuButton、TreeComboBox；禁止用 `StaysOpen="False"` 的失活自动关闭或在窗口上挂 PreviewMouseDown 自行关闭，前者在浮层内按下时会先收起浮层，后者无法阻止关闭浮层的那次点击继续作用到下方元素。多个触发元素共用一个浮层时，锚点传容器，连击判定经 `repeatClickTarget` 指向当前触发元素。
-- 日志用 Serilog `Log.ForContext<T>()`，结构化占位、消息英文；UI 可见日志另走 `Instances.TaskQueueViewModel.AddLog`（Copilot 相关链路用 `Instances.CopilotViewModel.AddLog`）。如有需要，类内声明`private static readonly ILogger _logger = Log.ForContext<T>();`，避免反复 `ForContext`。
-- View 与 VM 命名镜像由 Stylet 按约定解析，放错命名空间运行时找不到 View：`XxxView` 对应 `XxxViewModel`，`XxxUserControl` 对应 `XxxUserControlModel`（VM 类名以 Model 结尾）。
-- TaskQueue 任务对象类的命名参考为 `XxxTask`，VM 为 `XxxTaskViewModel`，View 为 `XxxTaskView`，UserControl 为 `XxxTaskUserControl`；Settings 配置类的命名参考为 `XxxSettings`，配置 VM 为 `XxxSettingsViewModel`，配置 View 为 `XxxSettingsView`。
+- `ConfigFactory` 负责迁移和防抖保存（全局界面设置 `Root.Gui`，当前档案 `CurrentConfig`）。持久化强类型对象，新增任务在 `BaseTask` 注册 `[JsonDerivedType]`。
+- GUI 经 `SettingsViewModel.XxxSettings.X` 读设置；仅 TaskQueue 任务对象为切换任务直读 `CurrentConfig`。
+- 英文结构化日志用 Serilog `Log.ForContext<T>()`；界面日志另走 `Instances.TaskQueueViewModel.AddLog` 或 `Instances.CopilotViewModel.AddLog`。
 
 ## XAML 与本地化
 
-- 格式化统一走 XAML Styler 默认设置（VS 插件与命令行 `xstyler` 同引擎同默认设置），命令行 `xstyler -f <文件>`（多文件逗号分隔）或 `xstyler -d <目录> -r`，安装 `dotnet tool install -g xamlstyler.console`；勿传 `-c` 或另行引入 `.xamlstyler` 配置文件，格式规范以默认设置为准。
-- 界面文本一律用 `controls:TextBlock` 而非原版 `TextBlock`；例外是文本样式需跟随宿主控件模板的场景（超链接、下拉选中项、按钮 Content、DataTemplate 内部等），这些用原版 `TextBlock`，不要套统一样式，保持原生表现。
-- 本地化 key 与主题 Brush 一律 `{DynamicResource ...}`，StaticResource 在语言或主题热切换后不刷新；引用本仓库自定义样式等不随主题/语言热切换的资源时用 StaticResource。
-- `Setter.Value` 里禁用不含运算符的 `c:Binding` 单路径表达式绑 `Visibility` 等类型不符的属性，含运算符的表达式会挂转换器不受此限——CalcBinding 在 Setter 上下文拿不到目标属性类型，不挂转换器的裸绑定转换失败后静默保持默认值（该 Setter 从未生效）；条件显隐改用 `DataTrigger`/`MultiDataTrigger` 直接设 `Collapsed`，或裸 `Binding` 显式挂 `Converter`。
-- `c:Binding` 表达式与枚举类型比较（`Xxx == ns:XxxEnum.Value` 形态）时必须显式指定 `Source`（如 `Source={x:Static vms:XxxModel.Instance}`）——枚举比较在转换器内按绑定首求值传入的值动态编译，相对 DataContext 继承的绑定在加载时序里首求值时值未就绪即编译失败，静默保持目标属性默认值（Visibility 恒 Visible、IsEnabled 恒可用），无任何报错；安全起见凡表达式引用枚举一律加 Source。
-- 滚动容器用 `hc:ScrollViewer` 并设 `IsInertiaEnabled="True"`：平滑滚动由该惯性开关控制，缺了滚轮就是跳格滚动；原生 `ScrollViewer` 无平滑行为，勿在新代码使用（设置页、各弹窗、日志区等既有滚动区均为 hc 版带惯性开关）。
-- 本地化 key 按 `Domain[.Topic].Name[.Tip|.Title]` 点分命名，新 key 的域与子主题须与同功能既有 key 一致：先搜同界面已有 key 的前缀照用（如定时执行相关一律 `TaskQueue.Schedule.*`），不得另起近义前缀；提示文案用 `.Tip` 尾段（`TaskQueue.Schedule.ForceScheduledStart` 与 `TaskQueue.Schedule.ForceScheduledStart.Tip`），句内复用其他 key 写 `{key=Xxx}` 内联。
-- `TooltipBlock` 长文案按句界显式换行，一句一行即可；无句界的长句不必强行拆，由 TooltipText 默认 MaxWidth 500 的软换行兜底。资源串内写 `&#10;` 或字面换行均可，且必须声明 `xml:space="preserve"`，否则换行符被 XAML 归一化；各语言在自己句界处换行，行数不要求一致。
-- 固定选项的下拉框用 `LocalizedObservableList<T>`，条目写 (值, 本地化 key)，需要括号后缀、悬浮提示或初始不可选时在二元组后链式调用 `WithSecondaryKey` / `WithTip` / `WithEnabled`，勿手动 GetString 固化 Display（热切换语言后该项停留旧语言）；ViewModel 订阅 `LocalizationHelper.LanguageChanged` 并在回调里 `RefreshLocalization()`，`WithSecondaryKey` 带显示条件时，条件依赖的状态变化后同样须调用 `RefreshLocalization()`（条件只在刷新时求值），外服未适配的选项统一用 `Common.NotAdapted` 后缀；增删用自带 Add/Remove/Insert/Clear，勿直接操作 Items。
+- XAML 用 `xstyler -f <文件>`，不传 `-c`。文本用 `controls:TextBlock`，需继承宿主样式的模板内用原生控件。滚动用 `hc:ScrollViewer` 并设 `IsInertiaEnabled="True"`。
+- `Popup` 保持 `StaysOpen="True"`，点外部关闭交给 `PopupDismissController`。共用浮层以容器为锚点，`repeatClickTarget` 指向当前触发元素。
+- `c:Binding` 引用枚举须显式指定 `Source`。`Setter.Value` 内单路径表达式不会自动转换类型，条件显隐用 `DataTrigger` 或显式 `Converter`，避免静默失效。
 - 设置页新增区块复用 Expander + Border + UserControl 既有结构（样板见 `SettingsView.xaml`），否则破坏搜索过滤与折叠持久化。
-- 增删改 `Res/Localizations/*.xaml` 的 key 后，运行 `python tools/SortLocalizationKeys.py` 把各语言文件按 key 字节序重排：脚本只决定条目的排列位置，不检查也不修正前缀分类，key 本身仍须按本节的 key 命名规范取对；CI 用 `--check` 校验排序，未重排的改动会使 CI 失败。
-
-## 资源与工程文件
-
-- `resource/tasks/tasks.json` 字段须在 TaskData 白名单内，自定义字段须配 `xxx_Doc` 注释字段，校验只在 `ASST_DEBUG` 加载期（Release 静默）；`next` 列表特殊引用用 `#` 前缀（`#self` / `#next` / `#back`）。
-- MaaCore 源文件由 CMake `file(GLOB_RECURSE)` 自动收集，新增 `.h/.cpp` 无需登记 CMakeLists。
-- 改 `Res/Localizations/*.xaml` 中 stub 相关文案（如 Error.Congratulations）须同步 `src/MaaAppHostStub/MaaAppHostStub.cpp`，CI 有硬校验。
+- 本地化和主题 Brush 用 `DynamicResource`。固定下拉项用 `LocalizedObservableList<T>`，勿直接改 `Items`。外服未适配项加 `Common.NotAdapted` 后缀；语言或后缀显示条件变化时调 `RefreshLocalization()`。
+- `Res/Localizations/*.xaml` 五语言 key 必须一致。沿用同界面的 `Domain[.Topic].Name` 前缀，提示加 `.Tip`，内联用 `{key=Xxx}`。长提示按句换行并标 `xml:space="preserve"`。
+- 改 key 后跑 `python3 tools/SortLocalizationKeys.py`（只检查加 `--check`）及 `python3 tools/CheckLocalizationReferences.py`。
+- `Error.Congratulations` 和 `Error.Solution.MoveMaaExeOutOfFolder` 同步到 `src/MaaAppHostStub/MaaAppHostStub.cpp`，跑 `python3 tools/CheckStubLocalization.py`。
 
 ## 文档维护
 
-- Markdown 由 markdownlint 检查和自动修复（配置：根目录 `.markdownlint-cli2.yaml`），不用 Prettier；`proseWrap: preserve`，不把 `printWidth: 120` 当作硬行长。修改 Markdown 显式选项时同步根 `.prettierrc` 与 `docs/.prettierrc.cjs`。CHANGELOG 保持以二级版本标题开头，根目录 CHANGELOG 沿用发布模板的 `*` 列表与 `----` 分隔线。
-- 改任一语言后同步其余四语言（zh-cn/zh-tw/en-us/ja-jp/ko-kr）的对应段落（行号未必对应）：语义一致即可，某语言本就缺段落则保持现状但提示。
-- 文档中的 UI 均指 WPF UI，文档维护时不必处理社区实现；明日方舟 PC 端不进文档。
-- 新活动/模式尚无官方译名时以各语言 UI 显示为准（见 `Res/Localizations/*.xaml`），UI 也无译文则写中文并括号加描述，勿自行发明译名。
-- docs 新增文档须建五语言同名文件，frontmatter 带 `icon` 与 `order`（侧边栏排序）；站内链接用相对路径，CI 有死链检查。
-- `:::` 容器的开启行、内容行与闭合行行尾各加两个空格（Markdown 硬换行），使不支持 `:::` 渲染的预览也能逐行显示；开启行冒号与容器名之间留一个空格（`::: info`）；列表与代码块前须空一行；下一行是空行或已到文件末尾时可省略两个空格；代码块内部的行、表格行、下一行仍是列表项的列表项不加。
-
-  ```markdown
-  ::: tip 标题（可省略）  
-  xxx  
-  :::  
-  ```
-
-  `::: field` 的 `@type` 等元数据行同样加两个空格（插件逐行去掉首尾空白，不影响解析）；描述行的行尾两个空格在站点上不产生换行，描述内需要换行时另起一行写 `<br>`，`<br>` 的上一行不加两个空格，否则不支持 `:::` 的预览会出现双换行。
-
-- `:::` 容器（hint / field / field-group 等）内容以列表结尾时，闭合行前须留空行且与开启行同缩进（通常顶格）；列表后的闭合行不能缩进为列表延续，缩进与开启行不等的闭合行在部分容器插件下永不闭合。
-
-## 发布 / 打包
-
-- Windows 完整包由 `.github/workflows/ci.yml`（正式）与 `.github/workflows/release-nightly-ota.yml`（Nightly）两条工作流各自独立打包，凡改打包产物或发布流程**必须同时同步两条**；`release-ota.yml` / `release-package-distribution.yml` 只基于已上传产物做差分分发，通常无需随动。
-- 禁止裸 `dotnet build -o build\bin\Debug`（不带 -r）：该目录是自包含产物，framework-dependent 的 runtimeconfig 与残留自包含宿主混装会致启动报错；重建 GUI 用 `dotnet publish -r win-x64 --self-contained true` 或 `dotnet build -r win-x64`。`dotnet publish` 不重建 MaaCore.dll，需单独 CMake 编译后放置。
-- CHANGELOG 由发版时统一整理，日常改动勿自行添加条目。
-
-## 测试
-
-- 本地测试一律 Debug 构建，Release 下零错误是假象。
-- MSB3026/MSB3021 构建复制失败时，挡构建的是占用仓库构建版 `build\bin\Debug\MAA.exe` 的进程（与安装版无关），临时验证程序引用 MaaWpfGui 时同理。
-- 文档站在主仓库 `docs/` 下直接跑，日常验证改完文件看 `pnpm dev` 热重载即可，无必要不跑 build；非交互 install 加 `CI=true`。
-- 纯 UI 验证（改 XAML、文案、截图）用 `MAA.exe --skip-core-init` 启动，无需编译布置 MaaCore 及其运行时依赖；验证涉及内核的链路时不适用。
+- 在 `docs/` 下用 `CI=true pnpm install --frozen-lockfile` 非交互安装，日常用 `pnpm dev` 预览。Node 和 pnpm 版本见 `docs/package.json` 的 `devEngines`。
+- 以简中为准，同步 `zh-cn`、`zh-tw`、`en-us`、`ja-jp`、`ko-kr` 对应段落；原本缺段的语言保持现状并说明。新增页面五语言同名，frontmatter 带 `icon` 和 `order`，站内用相对链接。
+- UI 以 WPF 为准，明日方舟 PC 端不进文档。未有官方译名时沿用各语言 UI，仍缺则用中文名加括号说明。
+- 界面、注释和文档用半角 ｢｣，保留游戏字符串和专名原文。中日文遇文字或相邻引语时外侧留一格，遇标点或 Markdown 边界不留；英韩文不额外加空格。
+- [VuePress 容器](docs/zh-cn/develop/documentation-guidelines.md) 写 `::: tip`，起止行、正文和 `::: field` 元数据行尾留两空格，空行前可省。列表结尾与闭合行之间留空行，闭合与开启同缩进。字段描述内需换行时单独一行写 `<br>`，上一行不加尾空格。

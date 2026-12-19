@@ -33,10 +33,13 @@ public:
 
     void set_target_stage(std::string stage_code) noexcept { m_target_stage = stage_code; }
 
+    void set_current_map_only(bool enable) noexcept { m_current_map_only = enable; }
+
 private:
     virtual bool _run() override;
 
     bool recognize_drops();
+    void report_auto_deploy_result(const cv::Mat& image);
     void drop_info_callback();
     void set_start_button_delay();
     bool check_stage_valid();
@@ -54,6 +57,7 @@ private:
     static inline const std::string RecognitionRestrictionsKey = "StageDropsTaskPluginRestrictions";
 
     std::string m_stage_code, m_target_stage;
+    bool m_current_map_only = false;
     StageDifficulty m_stage_difficulty = StageDifficulty::Normal;
     int m_stars = 0;
     int m_times = -2; // -2 means recognition failed, -1 means not found

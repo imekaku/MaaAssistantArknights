@@ -985,6 +985,20 @@ C:\Program Files\Netease\MuMuPlayer を入力してください。
     <system:String x:Key="Copilot.AddTrust">信頼度低の{key=Game.Operator}追加</system:String>
     <system:String x:Key="Copilot.AddUserAdditional">カスタム{key=Game.Operator}追加</system:String>
     <system:String x:Key="Copilot.AddUserAdditional.Tip">横の設定ボタンをクリックして編集ウィンドウを開き、｢{key=Copilot.UserAdditional.Add}｣ をクリックして1件ずつ追加し、各列に{key=Game.Operator}名・スキル・操作を入力します</system:String>
+    <system:String x:Key="Copilot.AutoDeploy">自動指揮</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.AppendFailed">作戦タスクの追加に失敗しました</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.BattleFailed">作戦失敗または星 3 未達成</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Checking">自動指揮を確認中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Fighting">戦闘中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Input">ステージ番号を空白、カンマ、改行で区切って入力</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Navigating">ステージ選択中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NoSanity">理性不足のためキューを停止しました</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NotFound">現在のマップでステージを確認できませんでした</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Summary">自動指揮終了：{0}/{1} 回成功</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Tip" xml:space="preserve">先にゲームでマップを開いてください。現在のマップだけを左右にスクロールして探します。難易度は変更しません。&#10;保存済みの星 3 自動指揮を入力順に 1 回ずつ実行します。重複可。失敗時は次へ進み、理性不足や切断時は停止します。理性回復剤や純正源石は使用しません。</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unconfirmed">指定ステージの星 3 クリアを確認できませんでした</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unsupported">ステージ番号の形式が正しくありません</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Waiting">待機中</system:String>
     <system:String x:Key="Copilot.AutoSquad">自動編成</system:String>
     <system:String x:Key="Copilot.AutoSquad.Tip">自動編成では、一時的に ｢戦術要員｣ {key=Game.Operator}を認識できません</system:String>
     <system:String x:Key="Copilot.ClearTask" xml:space="preserve">左クリックですべてのタスクをクリア

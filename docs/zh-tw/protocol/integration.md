@@ -161,6 +161,18 @@ B 服：`張三`，可輸入 `張三`、`張`、`三`
 - **復刻 SideStory 活動**：輸入 `SSReopen-<關卡前綴>` ，可一次性刷完該活動的全部普通關，如 `SSReopen-IC`。
 
 :::  
+::: field strict_auto_deploy  
+@type boolean  
+@default false  
+@optional  
+指定關卡單次代理。須提供單一關卡 `stage`，設定 `times` 和 `series` 為 `1`，`medicine`、`medicine_expire_days` 和 `stone` 為 `0`。開戰前核對關卡編號和代理狀態，`CE-5`、`CE-6`、`LS-5`、`LS-6` 不互相替代。  
+:::  
+::: field current_map_only  
+@type boolean  
+@default false  
+@optional  
+僅在已開啟的關卡地圖中左右滑動，透過 OCR 尋找 `stage`。僅可搭配 `strict_auto_deploy: true` 使用。無需關卡專用導引設定，不會返回終端或切換難度。請傳入地圖上顯示的編號（如 `OF-2`），不加 `-NORMAL` 或 `-HARD`。無法確認關卡時該任務失敗。  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

@@ -31,6 +31,12 @@ public class AsstFightTask : AsstBaseTask
     [JsonProperty("stage")]
     public string Stage { get; set; } = string.Empty;
 
+    [JsonProperty("strict_auto_deploy", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool StrictAutoDeploy { get; set; }
+
+    [JsonProperty("current_map_only", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool CurrentMapOnly { get; set; }
+
     /// <summary>
     /// Gets or sets 最大吃药数量
     /// </summary>

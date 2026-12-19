@@ -37,6 +37,8 @@ public:
 
     void set_series(int series) { m_series = series; }
 
+    void set_strict_auto_deploy(bool enable) { m_strict_auto_deploy = enable; }
+
     void set_fight_times(int times) { m_fight_times_max = times; }
 
     void finish_fight() { m_fight_times += m_series_current; }
@@ -56,6 +58,7 @@ public:
 
 protected:
     virtual bool _run() override;
+    virtual bool on_run_fails() override;
 
 private:
     bool open_series_list(const cv::Mat& image = cv::Mat());
@@ -74,6 +77,7 @@ private:
     bool select_series_new(int times);
 
     mutable int m_fight_times = 0;                // 已战斗次数
+    bool m_strict_auto_deploy = false;
     int m_fight_times_max = INT_MAX;              // 最大战斗次数
     int m_series = -1;                            // 代理倍率
     int m_series_current = 1;                     // 当前代理倍率

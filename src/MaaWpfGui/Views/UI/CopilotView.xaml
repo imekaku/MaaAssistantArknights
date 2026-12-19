@@ -67,6 +67,7 @@
                             BorderThickness="0"
                             IsEnabled="{Binding Run.Idle}"
                             Loaded="CopilotTabList_Loaded"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                             SelectedIndex="{Binding CopilotTabIndex}"
                             SelectionChanged="CopilotTabList_SelectionChanged"
                             SizeChanged="CopilotTabList_SizeChanged">
@@ -107,10 +108,28 @@
                             <ListBoxItem Content="{DynamicResource Copilot.SSS}" />
                             <ListBoxItem Content="{DynamicResource Copilot.ParadoxSimulation}" />
                             <ListBoxItem Content="{DynamicResource Copilot.OtherActivityStage}" />
+                            <ListBoxItem Content="{DynamicResource Copilot.AutoDeploy}" IsEnabled="{Binding StartEnabled}" />
                         </ListBox>
                     </Grid>
                 </Border>
-                <Grid Margin="0,5">
+                <StackPanel Margin="0,10" Visibility="{c:Binding IsAutoDeploy}">
+                    <controls:TextBlock Text="{DynamicResource Copilot.AutoDeploy.Input}" TextWrapping="Wrap" />
+                    <hc:TextBox
+                        Height="64"
+                        Margin="0,5"
+                        VerticalContentAlignment="Top"
+                        hc:InfoElement.Placeholder="OF-1, OF-2, OF-1"
+                        AcceptsReturn="True"
+                        IsEnabled="{Binding Run.Idle}"
+                        Text="{Binding AutoDeployStages, UpdateSourceTrigger=PropertyChanged}"
+                        TextWrapping="Wrap"
+                        VerticalScrollBarVisibility="Auto" />
+                    <controls:TextBlock
+                        Foreground="{DynamicResource SecondaryTextBrush}"
+                        Text="{DynamicResource Copilot.AutoDeploy.Tip}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <Grid Margin="0,5" Visibility="{c:Binding '!IsAutoDeploy'}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="Auto" />
@@ -182,10 +201,20 @@
 
             <controls:TransitioningContentControl
                 Grid.Row="1"
-                HorizontalAlignment="Center"
+                HorizontalContentAlignment="Stretch"
                 TransitionIndex="{Binding CopilotTabIndex}"
                 TransitionPriority="1">
                 <Grid>
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="HorizontalAlignment" Value="Center" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAutoDeploy}" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -205,7 +234,7 @@
                                 Height="50"
                                 Command="{s:Action Start}"
                                 Content="{DynamicResource Copilot.Start}"
-                                IsEnabled="{c:Binding 'Run.CanStart and StartEnabled'}"
+                                IsEnabled="{c:Binding 'Run.CanStart and StartEnabled and (!IsAutoDeploy or AutoDeployItems.Length > 0)'}"
                                 Visibility="{c:Binding Run.Idle}" />
                             <Button
                                 Width="120"
@@ -218,9 +247,48 @@
                         </Grid>
                         <hc:ScrollViewer
                             Grid.Row="1"
+                            Margin="5,0"
+                            HorizontalScrollBarVisibility="Disabled"
+                            IsInertiaEnabled="True"
+                            Visibility="{c:Binding IsAutoDeploy}">
+                            <ItemsControl ItemsSource="{Binding AutoDeployItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type item_vms:AutoDeployItemViewModel}">
+                                        <Border
+                                            Padding="4,7"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="0,0,0,1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="36" />
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="3*" />
+                                                </Grid.ColumnDefinitions>
+                                                <controls:TextBlock Foreground="{DynamicResource SecondaryTextBrush}" Text="{Binding Number}" />
+                                                <controls:TextBlock
+                                                    Grid.Column="1"
+                                                    Margin="0,0,6,0"
+                                                    FontWeight="SemiBold"
+                                                    Text="{Binding Stage}"
+                                                    TextWrapping="Wrap" />
+                                                <controls:TextBlock
+                                                    Grid.Column="2"
+                                                    ForegroundKey="{Binding Color}"
+                                                    Text="{Binding StatusText}"
+                                                    TextAlignment="Right"
+                                                    TextWrapping="Wrap" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </hc:ScrollViewer>
+                        <hc:ScrollViewer
+                            Grid.Row="1"
                             MaxWidth="180"
                             HorizontalAlignment="Center"
-                            IsEnabled="{Binding Run.Idle}">
+                            IsEnabled="{Binding Run.Idle}"
+                            Visibility="{c:Binding '!IsAutoDeploy'}">
                             <StackPanel>
                                 <!--  AutoSquad  -->
                                 <StackPanel
@@ -694,7 +762,8 @@
             <StackPanel
                 Grid.Row="2"
                 HorizontalAlignment="Center"
-                Orientation="Vertical">
+                Orientation="Vertical"
+                Visibility="{c:Binding '!IsAutoDeploy'}">
                 <controls:TextBlock Block.TextAlignment="Center" Visibility="{c:Binding HasVideoUrl}">
                     <Hyperlink
                         Cursor="Hand"
@@ -823,7 +892,7 @@
                 Grid.Row="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
-                Visibility="{c:Binding CouldLikeWebJson}">
+                Visibility="{c:Binding 'CouldLikeWebJson and !IsAutoDeploy'}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition Width="Auto" />
@@ -854,7 +923,8 @@
             <controls:TextBlock
                 Grid.Row="2"
                 Margin="0,10,0,0"
-                Block.TextAlignment="Center">
+                Block.TextAlignment="Center"
+                Visibility="{c:Binding '!IsAutoDeploy'}">
                 <Hyperlink
                     Cursor="Hand"
                     NavigateUri="{Binding MapUrl}"

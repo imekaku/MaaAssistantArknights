@@ -982,6 +982,20 @@ Right click to add challenge difficulty</system:String>
     <system:String x:Key="Copilot.AddTrust">Add low-trust {key=Game.Operator}s</system:String>
     <system:String x:Key="Copilot.AddUserAdditional">Add custom {key=Game.Operator}s</system:String>
     <system:String x:Key="Copilot.AddUserAdditional.Tip">Click the settings button next to it to open the editing window, then click ｢{key=Copilot.UserAdditional.Add}｣ to add entries one by one, and fill in the {key=Game.Operator} name, skill, and action in each column</system:String>
+    <system:String x:Key="Copilot.AutoDeploy">Auto Deploy</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.AppendFailed">Could not add battle task</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.BattleFailed">Defeat or fewer than 3 stars</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Checking">Checking Auto Deploy</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Fighting">In battle</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Input">Enter stage codes separated by spaces, commas, or line breaks</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Navigating">Finding stage</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NoSanity">Out of Sanity. Queue stopped.</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NotFound">Could not confirm the stage on this map</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Summary">Auto Deploy finished: {0}/{1} successful</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Tip" xml:space="preserve">Open the stage map in the game first. MAA searches left and right on this map only, without changing difficulty.&#10;Each entry uses its saved 3-star Auto Deploy once, in order. Repeats are allowed. Failed entries are skipped. Low Sanity or disconnection stops the queue. No potions or Originite Prime are used.</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unconfirmed">Could not verify a 3-star clear for this stage</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unsupported">Invalid stage code format</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Waiting">Queued</system:String>
     <system:String x:Key="Copilot.AutoSquad">Auto Squad</system:String>
     <system:String x:Key="Copilot.AutoSquad.Tip">｢Favourite｣ marked {key=Game.Operator}s may not be recognized</system:String>
     <system:String x:Key="Copilot.ClearTask" xml:space="preserve">Left-click to clear all jobs

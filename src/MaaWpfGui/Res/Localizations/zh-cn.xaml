@@ -982,6 +982,19 @@ C:\Program Files\Netease\MuMuPlayer。
     <system:String x:Key="Copilot.AddTrust">补充低信赖{key=Game.Operator}</system:String>
     <system:String x:Key="Copilot.AddUserAdditional">追加自定{key=Game.Operator}</system:String>
     <system:String x:Key="Copilot.AddUserAdditional.Tip">点击旁边的设置按钮打开编辑窗口，点击 ｢{key=Copilot.UserAdditional.Add}｣ 逐条添加，按列填写{key=Game.Operator}名、技能与操作</system:String>
+    <system:String x:Key="Copilot.AutoDeploy">代理指挥</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.BattleFailed">作战失败或未达三星</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Checking">检查代理中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Fighting">战斗中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Input">输入关卡编号，用空格、逗号或换行分隔</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Navigating">选关中</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NoSanity">理智不足，队列已停止</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NotFound">未找到指定关卡</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Summary">代理指挥结束，成功 {0}/{1} 次</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Tip" xml:space="preserve">从游戏主界面开始，按顺序使用已保存的三星代理，每个编号执行一次，可重复。&#10;单关失败继续，理智不足或掉线时停止，不吃药、不碎石。</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unconfirmed">未能确认本关的三星结算</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unsupported">无效或不支持的关卡编号</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Waiting">等待执行</system:String>
     <system:String x:Key="Copilot.AutoSquad">自动编队</system:String>
     <system:String x:Key="Copilot.AutoSquad.Tip">自动编队可能无法识别带有 ｢特别关注｣ 标记的{key=Game.Operator}</system:String>
     <system:String x:Key="Copilot.ClearTask" xml:space="preserve">左键清除所有任务

@@ -1135,6 +1135,23 @@
             "Fight@OfflineConfirm"
         ]
     },
+    "AutoDeployBegin": {
+        "Doc": "指定关卡单次代理：只有确认代理已开启，才允许进入编队界面",
+        "algorithm": "JustReturn",
+        "next": ["AutoDeployEnabled", "AutoDeployEnable", "Fight@OfflineConfirm"]
+    },
+    "AutoDeployEnable": {
+        "baseTask": "UsePrts",
+        "template": "UsePrts.png",
+        "maxTimes": 3,
+        "exceededNext": [],
+        "next": ["AutoDeployBegin"]
+    },
+    "AutoDeployEnabled": {
+        "baseTask": "UsePrtsSuccessCheck",
+        "template": "UsePrtsSuccess.png",
+        "next": ["Fight@StartButton1", "Fight@OfflineConfirm"]
+    },
     "FightBegin": {
         "Docs": "Fight@前缀保证各种任务的Main可以自动寻到Fight",
         "algorithm": "JustReturn",

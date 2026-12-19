@@ -40,16 +40,20 @@ ChapterDifficultyMode get_chapter_difficulty_mode(int chapter_num)
 }
 }
 
-bool asst::StageNavigationTask::set_stage_name(const std::string& stage_name)
+bool asst::StageNavigationTask::set_stage_name(const std::string& stage_name, bool exact)
 {
     LogTraceFunction;
 
     clear();
+    m_exact = exact;
 
     // 已有关卡优先使用 tasks.json 中的逻辑
     if (Task.get(stage_name)) {
         m_is_directly = true;
-        m_directly_task = stage_name;
+        // CE/LS 默认会在第五、六关之间自动选择；指定关卡代理时只允许进入输入的关卡。
+        const bool select_level =
+            stage_name == "CE-5" || stage_name == "CE-6" || stage_name == "LS-5" || stage_name == "LS-6";
+        m_directly_task = exact && select_level ? "Exact-" + stage_name : stage_name;
         m_stage_code = stage_name;
         Log.info("directly task", m_directly_task);
         return true;
@@ -57,8 +61,9 @@ bool asst::StageNavigationTask::set_stage_name(const std::string& stage_name)
     m_is_directly = false;
 
     static const boost::regex stage_regex(R"(^([A-Za-z]{0,3})(\d{1,2})-(\d{1,2})(?:-?(\w+))*$)");
+    static const boost::regex exact_stage_regex(R"(^([A-Za-z]{0,3})(\d{1,2})-(\d{1,2})(?:-(\w+))?$)");
     boost::smatch stage_sm;
-    if (!boost::regex_match(stage_name, stage_sm, stage_regex)) {
+    if (!boost::regex_match(stage_name, stage_sm, exact ? exact_stage_regex : stage_regex)) {
         Log.error("The stage name is not in invalid, or is not main line stage", stage_name);
         return false;
     }
@@ -139,6 +144,27 @@ bool asst::StageNavigationTask::set_stage_name(const std::string& stage_name)
 }
 
 bool asst::StageNavigationTask::_run()
+{
+    if (!navigate()) {
+        return false;
+    }
+    if (!m_exact) {
+        return true;
+    }
+
+    // 部分导航流程在找不到关卡时也会正常返回。开战前核对关卡详情页，避免误打其他关卡。
+    const auto check = m_stage_code + "@ClickedCorrectStage";
+    auto ocr = Task.get<OcrTaskInfo>(check);
+    if (!ocr) {
+        return false;
+    }
+    auto compact = m_stage_code;
+    utils::string_replace_all_in_place(compact, { { "-", "" } });
+    ocr->text = { m_stage_code, compact };
+    return ProcessTask(*this, { check, "Fight@OfflineConfirm" }).set_retry_times(5).run();
+}
+
+bool asst::StageNavigationTask::navigate()
 {
     LogTraceFunction;
 

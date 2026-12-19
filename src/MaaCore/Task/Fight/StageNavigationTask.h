@@ -13,7 +13,7 @@ public:
     using AbstractTask::AbstractTask;
     virtual ~StageNavigationTask() noexcept override = default;
 
-    bool set_stage_name(const std::string& stage_name);
+    bool set_stage_name(const std::string& stage_name, bool exact = false);
 
     void set_fight_task_ptr(std::shared_ptr<ProcessTask> fight_task_ptr) noexcept
     {
@@ -40,7 +40,9 @@ protected:
     static constexpr std::string_view AnnihilationSuffix = "Annihilation";
 
 private:
+    bool navigate();
     bool try_last_battle();
+    bool m_exact = false;
     bool m_last_battle_checked = false;
 };
 }

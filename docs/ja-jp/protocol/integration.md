@@ -160,6 +160,12 @@ Bilibili：`张三`、入力可能：`张三`、`张`、`三`
 - 復刻 SS イベント。`SSReopen-<ステージ プレフィックス>` と入力します。例えば `SSReopen-IC` と入力すると、通常ステージを一度に完了できます。
 
 :::  
+::: field strict_auto_deploy  
+@type boolean  
+@default false  
+@optional  
+指定ステージで自動指揮を 1 回実行します。`stage` に単一のステージを指定し、`times` と `series` を `1`、`medicine`、`medicine_expire_days`、`stone` を `0` に設定してください。作戦開始前にステージ番号と自動指揮の状態を確認します。`CE-5`、`CE-6`、`LS-5`、`LS-6` は指定したステージのみを選択します。  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

@@ -160,6 +160,12 @@ Currently supported stages for navigation include:
 - Rerun SS events. Input `SSReopen-<stage prefix>` to farm all normal stages at once, e.g. `SSReopen-IC`.
 
 :::  
+::: field strict_auto_deploy  
+@type boolean  
+@default false  
+@optional  
+Run one Auto Deploy on the specified stage. Requires a single `stage`, `times` and `series` set to `1`, and `medicine`, `medicine_expire_days`, and `stone` set to `0`. Verifies the stage code and Auto Deploy before starting. `CE-5`, `CE-6`, `LS-5`, and `LS-6` are selected exactly as requested.  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

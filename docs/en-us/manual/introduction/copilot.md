@@ -15,6 +15,16 @@ All features involving Copilot require the following prerequisites, including bu
 
 :::
 
+## Auto Deploy
+
+Use an existing 3-star Auto Deploy saved in the game to run stages by code. No operation file is required.
+
+1. Leave the game on its home screen and open ｢Copilot｣ → ｢Auto Deploy｣ in MAA.
+2. Enter stage codes separated by spaces, commas, or line breaks. For example, `1-7, CE-6, 1-7` queues three runs in that order. Each entry has its own status.
+3. Click ｢Start｣. MAA finds each stage and checks that Auto Deploy is available. A run is marked successful only when the results confirm a 3-star clear of the requested stage.
+
+You can enter individual stages supported by [automatic stage navigation](./combat.md). `CE-5`, `CE-6`, `LS-5`, and `LS-6` select the exact stage requested. If a stage cannot be found, Auto Deploy is unavailable, or a battle fails, MAA displays the reason and proceeds to the next entry. The queue stops on insufficient Sanity or disconnection. MAA uses no Sanity Potions or Originite Prime.
+
 ## Using Operations
 
 Supports automatic combat for any `Squad Formation Stage` and `Stationary Security Service` mode.

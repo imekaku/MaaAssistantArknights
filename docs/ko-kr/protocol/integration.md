@@ -160,6 +160,12 @@ Bilibili 서버: `张三`인 경우 `张三`, `张`, `三` 입력 가능
 - 복각 SS 이벤트. `SSReopen-<스테이지 접두사>`를 입력하면 해당 이벤트의 모든 일반 스테이지를 한 번에 클리어할 수 있음 (예: `SSReopen-IC`)
 
 :::  
+::: field strict_auto_deploy  
+@type boolean  
+@default false  
+@optional  
+지정한 스테이지에서 대리 지휘를 한 번 실행합니다. `stage`에 개별 스테이지를 지정하고 `times`와 `series`는 `1`로, `medicine`, `medicine_expire_days`, `stone`은 `0`으로 설정하세요. 작전 시작 전에 스테이지 번호와 대리 지휘 상태를 확인합니다. `CE-5`, `CE-6`, `LS-5`, `LS-6`은 지정한 스테이지만 선택합니다.  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

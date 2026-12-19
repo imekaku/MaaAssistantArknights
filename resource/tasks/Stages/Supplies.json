@@ -15,6 +15,30 @@
         "baseTask": "ResourceStages",
         "next": ["LS6@StageLS"]
     },
+    "Exact-CE-5": {
+        "baseTask": "ResourceStages",
+        "next": ["CE5@StageCE", "Exact-CE-5@SwipeToTheLeft"]
+    },
+    "Exact-LS-5": {
+        "baseTask": "ResourceStages",
+        "next": ["LS5@StageLS"]
+    },
+    "Exact-CE-6": {
+        "baseTask": "ResourceStages",
+        "next": ["ExactCE6@StageCE", "Exact-CE-6@SwipeToTheLeft"]
+    },
+    "Exact-LS-6": {
+        "baseTask": "ResourceStages",
+        "next": ["ExactLS6@StageLS"]
+    },
+    "ExactCE6@Stage": {
+        "baseTask": "CE6@Stage",
+        "next": []
+    },
+    "ExactLS6@Stage": {
+        "baseTask": "LS6@Stage",
+        "next": []
+    },
     "CA-5": {
         "baseTask": "ResourceStages",
         "next": ["CA5@StageCA", "CA-5@SwipeToTheLeft"]

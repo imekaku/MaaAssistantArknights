@@ -42,8 +42,7 @@ asst::FightTask::FightTask(const AsstCallback& callback, Assistant* inst) :
     m_sidestory_reopen_task_ptr->set_enable(false).set_retry_times(0);
 
     // 开始战斗任务
-    m_fight_task_ptr->set_tasks({ "FightBegin" })
-        .set_times_limit("MedicineConfirm", 0)
+    m_fight_task_ptr->set_times_limit("MedicineConfirm", 0)
         .set_times_limit("StoneConfirm", 0)
         .set_times_limit("StartButton1", INT_MAX)
         .set_times_limit("StartButton2", INT_MAX);
@@ -89,6 +88,12 @@ bool asst::FightTask::set_params(const json::value& params)
     const int stone = params.get("stone", 0);
     const int times = params.get("times", INT_MAX);
     const int series = params.get("series", 1);
+    const bool strict_auto_deploy = params.get("strict_auto_deploy", false);
+    if (strict_auto_deploy && (stage.empty() || stage.starts_with("SSReopen-") || stage.ends_with("Annihilation") ||
+                               times != 1 || series != 1 || medicine != 0 || medicine_expire_days != 0 || stone != 0)) {
+        LogError << __FUNCTION__ << "Strict auto-deploy requires a single stage and one run without refills";
+        return false;
+    }
 
     m_fight_times_prt->set_fight_times(times);
 
@@ -138,7 +143,7 @@ bool asst::FightTask::set_params(const json::value& params)
                 m_sidestory_reopen_task_ptr->set_enable(true);
                 m_stage_navigation_task_ptr->set_enable(true);
             }
-            else if (m_stage_navigation_task_ptr->set_stage_name(stage)) {
+            else if (m_stage_navigation_task_ptr->set_stage_name(stage, strict_auto_deploy)) {
                 m_sidestory_reopen_task_ptr->set_enable(false);
                 m_stage_navigation_task_ptr->set_enable(true);
             }
@@ -149,6 +154,8 @@ bool asst::FightTask::set_params(const json::value& params)
                 return false;
             }
         }
+        m_fight_task_ptr->set_tasks({ strict_auto_deploy ? "AutoDeployBegin" : "FightBegin" });
+        m_fight_times_prt->set_strict_auto_deploy(strict_auto_deploy);
         m_fight_task_ptr->set_enable(!m_sidestory_reopen_task_ptr->get_enable());
         m_stage_drops_plugin_ptr->set_server(server);
     }

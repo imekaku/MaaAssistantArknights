@@ -118,7 +118,7 @@
                         Height="64"
                         Margin="0,5"
                         VerticalContentAlignment="Top"
-                        hc:InfoElement.Placeholder="1-7, CE-6, 1-7"
+                        hc:InfoElement.Placeholder="OF-1, OF-2, OF-1"
                         AcceptsReturn="True"
                         IsEnabled="{Binding Run.Idle}"
                         Text="{Binding AutoDeployStages, UpdateSourceTrigger=PropertyChanged}"

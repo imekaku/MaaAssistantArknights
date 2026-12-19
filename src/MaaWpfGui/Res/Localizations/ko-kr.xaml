@@ -984,17 +984,18 @@ C:\Program Files\Netease\MuMuPlayer으로 입력해야 합니다.
     <system:String x:Key="Copilot.AddUserAdditional">커스텀 {key=Game.Operator} 추가</system:String>
     <system:String x:Key="Copilot.AddUserAdditional.Tip">옆의 설정 버튼을 클릭해 편집 창을 연 후 ｢{key=Copilot.UserAdditional.Add}｣를 클릭해 한 항목씩 추가하고, 각 열에 {key=Game.Operator} 이름, 스킬, 작업을 입력합니다</system:String>
     <system:String x:Key="Copilot.AutoDeploy">대리 지휘</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.AppendFailed">작전 작업을 추가하지 못했습니다</system:String>
     <system:String x:Key="Copilot.AutoDeploy.BattleFailed">작전 실패 또는 별 3개 미달</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Checking">대리 지휘 확인 중</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Fighting">전투 중</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Input">스테이지 번호를 공백, 쉼표 또는 줄바꿈으로 구분하여 입력하세요</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Navigating">스테이지 선택 중</system:String>
     <system:String x:Key="Copilot.AutoDeploy.NoSanity">이성 부족으로 대기열 중지</system:String>
-    <system:String x:Key="Copilot.AutoDeploy.NotFound">지정한 스테이지를 찾을 수 없음</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.NotFound">현재 지도에서 스테이지를 확인할 수 없음</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Summary">대리 지휘 종료: {0}/{1}회 성공</system:String>
-    <system:String x:Key="Copilot.AutoDeploy.Tip" xml:space="preserve">게임 메인 화면에서 시작하세요. 저장된 별 3개 대리 지휘를 입력 순서대로 한 번씩 실행합니다. 같은 번호를 여러 번 입력할 수 있습니다.&#10;실패하면 다음으로 넘어가며 이성이 부족하거나 연결이 끊기면 중지합니다. 이성 회복제와 오리지늄은 사용하지 않습니다.</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Tip" xml:space="preserve">먼저 게임에서 지도를 여세요. 난이도를 바꾸지 않고 현재 지도에서만 좌우로 스크롤하며 스테이지를 찾습니다.&#10;저장된 별 3개 대리 지휘를 입력 순서대로 한 번씩 실행합니다. 중복 입력이 가능합니다. 실패하면 다음으로 넘어가며 이성이 부족하거나 연결이 끊기면 중지합니다. 이성 회복제와 오리지늄은 사용하지 않습니다.</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Unconfirmed">해당 스테이지의 별 3개 클리어를 확인할 수 없음</system:String>
-    <system:String x:Key="Copilot.AutoDeploy.Unsupported">잘못되었거나 지원하지 않는 스테이지 번호</system:String>
+    <system:String x:Key="Copilot.AutoDeploy.Unsupported">잘못된 스테이지 번호 형식</system:String>
     <system:String x:Key="Copilot.AutoDeploy.Waiting">대기 중</system:String>
     <system:String x:Key="Copilot.AutoSquad">자동 편성</system:String>
     <system:String x:Key="Copilot.AutoSquad.Tip">자동 편성은 ｢선호｣ 설정 된 {key=Game.Operator}를 인식할 수 없습니다</system:String>

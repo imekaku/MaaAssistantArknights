@@ -61,6 +61,41 @@ asst::FightTask::FightTask(const AsstCallback& callback, Assistant* inst) :
     m_subtasks.emplace_back(m_sidestory_reopen_task_ptr);
 }
 
+bool asst::FightTask::set_current_map_only(bool enable)
+{
+    if (m_current_map_only == enable) {
+        return true;
+    }
+
+    // 保留 Fight@ 节点供结算和次数插件使用，截断常规战斗的重开、返回和重新进入终端等分支。
+    const auto route = [&](std::string_view name, TaskList next) {
+        return enable ? m_fight_task_ptr->override_next(name, std::move(next))
+                      : m_fight_task_ptr->remove_override_next(name);
+    };
+    if (!route(
+            "Fight@StartButton1",
+            { "Fight@OfflineConfirm", "Fight@StartButton2", "Fight@UseMedicine", "Fight@UseStone", "Fight@NoStone" }) ||
+        !route("Fight@UseMedicine", {}) || !route("Fight@UseStone", {}) || !route("Fight@NoStone", {}) ||
+        !route("Fight@EndOfAction", { "Fight@OfflineConfirm", "BattleStartPreFlag", "AutoDeployMapSettle" }) ||
+        !route(
+            "Fight@AbandonAction",
+            { "Fight@OfflineConfirm", "Fight@FightMissionFailed", "Fight@EndOfAction", "BattleStartPreFlag" }) ||
+        !route("Fight@FightMissionFailed", { "Fight@OfflineConfirm", "Fight@EndOfAction", "BattleStartPreFlag" }) ||
+        !route(
+            "Fight@ClickCornerAfterPRTS",
+            { "Fight@OfflineConfirm",
+              "Fight@EndOfAction",
+              "Fight@FightMissionFailed",
+              "BattleStartPreFlag",
+              "Fight@ClickCornerAfterPRTS" })) {
+        return false;
+    }
+    m_fight_task_ptr->set_times_limit("StageSNReturnFlag", enable ? 0 : INT_MAX);
+    m_stage_drops_plugin_ptr->set_current_map_only(enable);
+    m_current_map_only = enable;
+    return true;
+}
+
 bool asst::FightTask::set_params(const json::value& params)
 {
     LogTraceFunction;
@@ -89,6 +124,11 @@ bool asst::FightTask::set_params(const json::value& params)
     const int times = params.get("times", INT_MAX);
     const int series = params.get("series", 1);
     const bool strict_auto_deploy = params.get("strict_auto_deploy", false);
+    const bool current_map_only = params.get("current_map_only", false);
+    if (current_map_only && !strict_auto_deploy) {
+        LogError << __FUNCTION__ << "Current map search requires strict auto-deploy";
+        return false;
+    }
     if (strict_auto_deploy && (stage.empty() || stage.starts_with("SSReopen-") || stage.ends_with("Annihilation") ||
                                times != 1 || series != 1 || medicine != 0 || medicine_expire_days != 0 || stone != 0)) {
         LogError << __FUNCTION__ << "Strict auto-deploy requires a single stage and one run without refills";
@@ -127,7 +167,14 @@ bool asst::FightTask::set_params(const json::value& params)
     }
 
     if (!m_running) {
-        if (stage.empty()) {
+        if (current_map_only) {
+            if (!m_stage_navigation_task_ptr->set_current_map_stage(stage)) {
+                return false;
+            }
+            m_stage_navigation_task_ptr->set_enable(true);
+            m_sidestory_reopen_task_ptr->set_enable(false);
+        }
+        else if (stage.empty()) {
             m_start_up_task_ptr->set_tasks({ "LastOrCurBattleBegin" }).set_times_limit("GoLastBattle", INT_MAX);
             m_stage_navigation_task_ptr->set_enable(false);
             m_sidestory_reopen_task_ptr->set_enable(false);
@@ -154,6 +201,9 @@ bool asst::FightTask::set_params(const json::value& params)
                 return false;
             }
         }
+        if (!set_current_map_only(current_map_only)) {
+            return false;
+        }
         m_fight_task_ptr->set_tasks({ strict_auto_deploy ? "AutoDeployBegin" : "FightBegin" });
         m_fight_times_prt->set_strict_auto_deploy(strict_auto_deploy);
         m_fight_task_ptr->set_enable(!m_sidestory_reopen_task_ptr->get_enable());
@@ -171,7 +221,7 @@ bool asst::FightTask::set_params(const json::value& params)
     else if (!m_running) {
         // times>0 重新下发时，恢复可能被 times=0 禁用的启动子任务，保证状态可逆；
         // 其余子任务的 enable 由上方 !m_running 块按最新参数重算
-        m_start_up_task_ptr->set_enable(true);
+        m_start_up_task_ptr->set_enable(!current_map_only);
     }
 
     m_stage_drops_plugin_ptr->set_target_stage(stage);

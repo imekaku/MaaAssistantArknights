@@ -447,6 +447,9 @@ typedef void(ASST_CALL* AsstApiCallback)(AsstMsgId msg, const char* details_json
 
 #### 常见 `what` 及 `details` 字段
 
+- `AutoDeployResult`  
+  `Fight` 启用 `current_map_only` 时的结算识别结果，独立于掉落统计。仅在 `details.stage.stageCode` 与目标关卡一致且 `details.stars` 为 `3` 时确认三星成功。
+
 - `StageDrops`  
   关卡材料掉落信息。`details` 字段结构如下：
   - `drops` (array, required): 本次识别到的掉落材料，数组每一项包含：

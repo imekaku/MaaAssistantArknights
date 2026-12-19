@@ -32,6 +32,7 @@ public sealed class AutoDeployItemViewModel : PropertyChangedBase
         Skipped,
         Stopped,
         Unsupported,
+        AppendFailed,
         NotFound,
         Unavailable,
         BattleFailed,
@@ -66,6 +67,7 @@ public sealed class AutoDeployItemViewModel : PropertyChangedBase
                 StageStatus.Skipped => LocalizationHelper.GetString("Common.Skipped"),
                 StageStatus.Stopped => LocalizationHelper.GetString("TaskQueue.Stopped"),
                 StageStatus.Unsupported => LocalizationHelper.GetString("Copilot.AutoDeploy.Unsupported"),
+                StageStatus.AppendFailed => LocalizationHelper.GetString("Copilot.AutoDeploy.AppendFailed"),
                 StageStatus.NotFound => LocalizationHelper.GetString("Copilot.AutoDeploy.NotFound"),
                 StageStatus.Unavailable => LocalizationHelper.GetString("Asst.Fight.UnableToAgent"),
                 StageStatus.BattleFailed => LocalizationHelper.GetString("Copilot.AutoDeploy.BattleFailed"),
@@ -85,7 +87,7 @@ public sealed class AutoDeployItemViewModel : PropertyChangedBase
         _ => UiLogColor.Trace,
     };
 
-    private bool IsFailure => Status is StageStatus.Unsupported or StageStatus.NotFound or StageStatus.Unavailable
+    private bool IsFailure => Status is StageStatus.Unsupported or StageStatus.AppendFailed or StageStatus.NotFound or StageStatus.Unavailable
         or StageStatus.BattleFailed or StageStatus.Unconfirmed or StageStatus.NoSanity or StageStatus.Disconnected;
 
     internal void RefreshLocalization() => NotifyOfPropertyChange(nameof(StatusText));
@@ -97,10 +99,7 @@ public sealed class AutoDeployItemViewModel : PropertyChangedBase
             return;
         }
 
-        // 难度后缀仅用于导航，结算页只显示关卡编号。
-        var expected = Stage.EndsWith("-HARD", StringComparison.Ordinal) ? Stage[..^5]
-            : Stage.EndsWith("-NORMAL", StringComparison.Ordinal) ? Stage[..^7] : Stage;
-        Status = !string.Equals(expected, stageCode, StringComparison.OrdinalIgnoreCase) || stars is null
+        Status = !string.Equals(Stage, stageCode, StringComparison.OrdinalIgnoreCase) || stars is null
             ? StageStatus.Unconfirmed
             : stars == 3 ? StageStatus.Success : StageStatus.BattleFailed;
     }

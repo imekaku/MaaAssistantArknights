@@ -166,6 +166,12 @@ Bilibili 서버: `张三`인 경우 `张三`, `张`, `三` 입력 가능
 @optional  
 지정한 스테이지에서 대리 지휘를 한 번 실행합니다. `stage`에 개별 스테이지를 지정하고 `times`와 `series`는 `1`로, `medicine`, `medicine_expire_days`, `stone`은 `0`으로 설정하세요. 작전 시작 전에 스테이지 번호와 대리 지휘 상태를 확인합니다. `CE-5`, `CE-6`, `LS-5`, `LS-6`은 지정한 스테이지만 선택합니다.  
 :::  
+::: field current_map_only  
+@type boolean  
+@default false  
+@optional  
+현재 열린 지도에서만 좌우로 스크롤하며 OCR로 `stage`를 찾습니다. `strict_auto_deploy: true`가 필요합니다. 스테이지별 탐색 설정이 필요 없으며 터미널로 돌아가거나 난이도를 변경하지 않습니다. `-NORMAL`이나 `-HARD`를 붙이지 않고 지도에 표시된 번호(예: `OF-2`)를 입력하세요. 스테이지를 확인할 수 없으면 해당 작업이 실패합니다.  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

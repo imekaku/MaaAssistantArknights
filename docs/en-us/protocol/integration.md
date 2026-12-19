@@ -166,6 +166,12 @@ Currently supported stages for navigation include:
 @optional  
 Run one Auto Deploy on the specified stage. Requires a single `stage`, `times` and `series` set to `1`, and `medicine`, `medicine_expire_days`, and `stone` set to `0`. Verifies the stage code and Auto Deploy before starting. `CE-5`, `CE-6`, `LS-5`, and `LS-6` are selected exactly as requested.  
 :::  
+::: field current_map_only  
+@type boolean  
+@default false  
+@optional  
+Search for `stage` by OCR, scrolling horizontally on the open map only. Requires `strict_auto_deploy: true`. No stage-specific navigation data is needed. MAA does not return to the Terminal or change difficulty. Provide the displayed code (e.g. `OF-2`) without `-NORMAL` or `-HARD`. The task fails if MAA cannot confirm the stage.  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

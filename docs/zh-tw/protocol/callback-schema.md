@@ -447,6 +447,9 @@ typedef void(ASST_CALL* AsstApiCallback)(AsstMsgId msg, const char* details_json
 
 #### 常見 `what` 及 `details` 欄位
 
+- `AutoDeployResult`  
+  `Fight` 啟用 `current_map_only` 時的結算辨識結果，獨立於掉落統計。僅在 `details.stage.stageCode` 與目標關卡一致且 `details.stars` 為 `3` 時確認三星成功。
+
 - `StageDrops`  
   關卡材料掉落資訊。`details` 欄位結構如下：
   - `drops` (array, required)：本次辨識到的掉落材料，陣列每一項包含：

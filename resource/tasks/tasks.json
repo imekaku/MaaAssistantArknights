@@ -1135,6 +1135,64 @@
             "Fight@OfflineConfirm"
         ]
     },
+    "AutoDeployMapBegin": {
+        "Doc": "只查找当前地图。先检查上次作战留下的详情面板，再查当前屏幕，最后向两侧滑动。",
+        "algorithm": "JustReturn",
+        "next": ["OfflineConfirm", "AutoDeployMapDetail", "AutoDeployMapClick", "AutoDeployMapSwipeRight"]
+    },
+    "AutoDeployMapDetail": {
+        "baseTask": "BattleStartPreFlag",
+        "preDelay": 0,
+        "postDelay": 0,
+        "next": ["OfflineConfirm", "AutoDeployMapVerified", "AutoDeployMapDismiss"]
+    },
+    "AutoDeployMapDismiss": {
+        "Doc": "仅在仍能识别到开始行动时点击地图上方空白处，收起非目标关卡面板，不点返回按钮。",
+        "baseTask": "AutoDeployMapDetail",
+        "action": "ClickRect",
+        "specificRect": [600, 100, 20, 20],
+        "postDelay": 500,
+        "maxTimes": 2,
+        "next": ["AutoDeployMapBegin"]
+    },
+    "AutoDeployMapClick": {
+        "baseTask": "ClickStageName",
+        "roi": [0, 70, 1280, 620],
+        "cache": false,
+        "postDelay": 500,
+        "next": ["OfflineConfirm", "AutoDeployMapOpened"]
+    },
+    "AutoDeployMapOpened": {
+        "baseTask": "AutoDeployMapDetail",
+        "next": ["OfflineConfirm", "AutoDeployMapVerified"]
+    },
+    "AutoDeployMapVerified": {
+        "baseTask": "ClickedCorrectStage",
+        "cache": false
+    },
+    "AutoDeployMapSwipeRight": {
+        "baseTask": "ChapterSlowlySwipeToTheRight",
+        "maxTimes": 10,
+        "next": ["OfflineConfirm", "AutoDeployMapClick", "#self"],
+        "exceededNext": ["AutoDeployMapSwipeLeft"]
+    },
+    "AutoDeployMapSwipeLeft": {
+        "baseTask": "ChapterSlowlySwipeToTheLeft",
+        "maxTimes": 20,
+        "next": ["OfflineConfirm", "AutoDeployMapClick", "#self"],
+        "exceededNext": []
+    },
+    "AutoDeployMapSettle": {
+        "Doc": "仅在仍显示结算标志时点击右上角，避免回到地图后继续盲点。",
+        "baseTask": "EndOfAction",
+        "template": "EndOfAction.png",
+        "action": "ClickRect",
+        "specificRect": [1000, 20, 270, 50],
+        "maxTimes": 10,
+        "postDelay": 500,
+        "onErrorNext": ["Stop"],
+        "next": ["OfflineConfirm", "BattleStartPreFlag", "#self"]
+    },
     "AutoDeployBegin": {
         "Doc": "指定关卡单次代理：只有确认代理已开启，才允许进入编队界面",
         "algorithm": "JustReturn",

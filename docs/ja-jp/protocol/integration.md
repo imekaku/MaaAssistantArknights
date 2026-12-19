@@ -166,6 +166,12 @@ Bilibili：`张三`、入力可能：`张三`、`张`、`三`
 @optional  
 指定ステージで自動指揮を 1 回実行します。`stage` に単一のステージを指定し、`times` と `series` を `1`、`medicine`、`medicine_expire_days`、`stone` を `0` に設定してください。作戦開始前にステージ番号と自動指揮の状態を確認します。`CE-5`、`CE-6`、`LS-5`、`LS-6` は指定したステージのみを選択します。  
 :::  
+::: field current_map_only  
+@type boolean  
+@default false  
+@optional  
+開いているマップだけを左右にスクロールし、OCR で `stage` を探します。`strict_auto_deploy: true` が必要です。ステージ専用のナビゲーション設定は不要です。ターミナルへの移動や難易度の変更は行いません。`-NORMAL` や `-HARD` を付けず、マップ上の番号（例：`OF-2`）を指定してください。ステージを確認できなければタスクは失敗します。  
+:::  
 ::: field medicine  
 @type number  
 @default 0  

@@ -328,6 +328,9 @@ Todo
 
 #### 多用される `what` と `details` フィールドの値
 
+- `AutoDeployResult`  
+  `Fight` で `current_map_only` を有効にした場合の作戦結果です。ドロップ集計とは別に通知されます。`details.stage.stageCode` が指定したステージと一致し、`details.stars` が `3` の場合のみ星 3 クリアと判定します。
+
 - `StageDrops`  
   ステージドロップインフォメーション
 

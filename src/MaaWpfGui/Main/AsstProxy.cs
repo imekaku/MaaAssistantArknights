@@ -1906,6 +1906,12 @@ public class AsstProxy
                 }
 
             case "RecognizeDrops":
+                if (IsAutoDeploy((string?)details["taskchain"]))
+                {
+                    Instances.CopilotViewModel.AddLog(LocalizationHelper.GetString("Asst.Drop.RecognitionError"), UiLogColor.Warning);
+                    break;
+                }
+
                 Instances.TaskQueueViewModel.AddLog(LocalizationHelper.GetString("Asst.Drop.RecognitionError"), UiLogColor.Error);
                 break;
 
@@ -2469,7 +2475,11 @@ public class AsstProxy
 
                     if (IsAutoDeploy(taskChain))
                     {
-                        Instances.CopilotViewModel.AddLog(dropOutput);
+                        // 无掉落关的编号会被掉落统计替换成 _INVALID_，关卡结果由 AutoDeployResult 单独报告。
+                        if (stageCode != "_INVALID_")
+                        {
+                            Instances.CopilotViewModel.AddLog(dropOutput);
+                        }
                     }
                     else
                     {

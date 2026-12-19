@@ -15,6 +15,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using MaaWpfGui.Constants;
 using MaaWpfGui.Constants.Enums;
@@ -54,12 +55,15 @@ public partial class CopilotViewModel
     [GeneratedRegex(@"[\s,，;；、]+")]
     private static partial Regex StageSeparatorRegex();
 
-    // Fight 还接受内部流程名和复刻整组任务，此处仅允许单关编号。
-    [GeneratedRegex(@"^[A-Z0-9]+(?:-[A-Z0-9]+)*-[A-Z]*[0-9]+(?:-NORMAL|-HARD)?$")]
+    [GeneratedRegex(@"[\u2010-\u2014\u2212]")]
+    private static partial Regex StageDashRegex();
+
+    // 只读取当前地图上显示的编号，不解析切换难度的后缀。
+    [GeneratedRegex(@"^[A-Z0-9]+(?:-[A-Z0-9]+)*-[A-Z]*[0-9]+$")]
     private static partial Regex AutoDeployStageRegex();
 
     private static AutoDeployItemViewModel[] ParseAutoDeployStages(string input) =>
-        StageSeparatorRegex().Split(input.ToUpperInvariant())
+        StageSeparatorRegex().Split(StageDashRegex().Replace(input.Normalize(NormalizationForm.FormKC).ToUpperInvariant(), "-"))
             .Where(stage => stage.Length > 0)
             .Select((stage, index) => new AutoDeployItemViewModel(index + 1, stage))
             .ToArray();
@@ -94,6 +98,7 @@ public partial class CopilotViewModel
             var task = new AsstFightTask {
                 Stage = item.Stage,
                 StrictAutoDeploy = true,
+                CurrentMapOnly = true,
                 MaxTimes = 1,
                 Series = 1,
                 ServerType = Instances.SettingsViewModel.ServerType,
@@ -106,7 +111,7 @@ public partial class CopilotViewModel
             }
             else
             {
-                item.Status = StageStatus.Unsupported;
+                item.Status = StageStatus.AppendFailed;
                 LogAutoDeployItem(item);
             }
         }
@@ -141,7 +146,7 @@ public partial class CopilotViewModel
             return;
         }
 
-        if (type == AsstMsg.SubTaskExtraInfo && msg.What == "StageDrops")
+        if (type == AsstMsg.SubTaskExtraInfo && msg.What == "AutoDeployResult")
         {
             item.RecordResult((string?)msg.Details?["stage"]?["stageCode"], (int?)msg.Details?["stars"]);
             return;

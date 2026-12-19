@@ -143,8 +143,48 @@ bool asst::StageNavigationTask::set_stage_name(const std::string& stage_name, bo
     return true;
 }
 
+bool asst::StageNavigationTask::set_current_map_stage(const std::string& stage_code)
+{
+    // 只接受地图上显示的编号，不把输入当作任务名或章节导航指令。
+    static const boost::regex code_regex(R"(^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-[A-Za-z]*[0-9]+$)");
+    if (!boost::regex_match(stage_code, code_regex)) {
+        LogError << __FUNCTION__ << "Invalid map stage code" << stage_code;
+        return false;
+    }
+
+    clear();
+    m_current_map_only = true;
+    m_stage_code = stage_code;
+    std::ranges::transform(m_stage_code, m_stage_code.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::toupper(ch));
+    });
+    return true;
+}
+
+bool asst::StageNavigationTask::find_on_current_map()
+{
+    LogInfo << __FUNCTION__ << "Searching current map for" << m_stage_code;
+    const auto prefix = m_stage_code + "@";
+    const auto verified = prefix + "AutoDeployMapVerified";
+    auto click = Task.get<OcrTaskInfo>(prefix + "AutoDeployMapClick");
+    auto check = Task.get<OcrTaskInfo>(verified);
+    if (!click || !check) {
+        return false;
+    }
+    click->text = { m_stage_code };
+    check->text = { m_stage_code };
+
+    // 滑动超限、掉线等路径也可以正常结束 ProcessTask。只有详情页核对成功才允许开战。
+    ProcessTask search(*this, { prefix + "AutoDeployMapBegin" });
+    search.set_retry_times(5);
+    return search.run() && !need_exit() && search.get_last_task_name() == verified;
+}
+
 bool asst::StageNavigationTask::_run()
 {
+    if (m_current_map_only) {
+        return find_on_current_map();
+    }
     if (!navigate()) {
         return false;
     }
@@ -223,6 +263,8 @@ bool asst::StageNavigationTask::try_last_battle()
 
 void asst::StageNavigationTask::clear() noexcept
 {
+    m_current_map_only = false;
+    m_exact = false;
     m_is_directly = false;
     m_directly_task.clear();
     m_chapter_task.clear();

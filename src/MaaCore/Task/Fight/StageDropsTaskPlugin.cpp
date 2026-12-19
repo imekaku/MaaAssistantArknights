@@ -198,6 +198,11 @@ bool asst::StageDropsTaskPlugin::recognize_drops()
     m_cur_drops = analyzer.get_drops();
     m_times = analyzer.get_times();
 
+    // 关卡和星数的识别独立于掉落物品。活动道具识别失败也应上报本次代理结果。
+    if (m_current_map_only && !need_exit()) {
+        report_auto_deploy_result(image);
+    }
+
     if (!ret) {
         auto info = basic_info();
         info["subtask"] = "RecognizeDrops";
@@ -251,6 +256,28 @@ bool asst::StageDropsTaskPlugin::recognize_drops()
     status()->set_number(RecognitionRestrictionsKey, recognize_flag);
 
     return true;
+}
+
+void asst::StageDropsTaskPlugin::report_auto_deploy_result(const cv::Mat& image)
+{
+    auto code = m_stage_code;
+    if (code == "_INVALID_") {
+        // 掉落统计会屏蔽 OF-1、EX 等关卡。仅为核对代理结果重新读取原编号，保留其他 OCR 纠错。
+        auto task = Task.get<OcrTaskInfo>("StageDrops-StageName");
+        auto replacements = task->replace_map;
+        std::erase_if(replacements, [](const auto& rule) { return rule.second == "_INVALID_"; });
+        RegionOCRer ocr(image);
+        ocr.set_task_info(task);
+        ocr.set_replace(replacements);
+        if (auto result = ocr.analyze()) {
+            code = result->text;
+        }
+    }
+
+    auto info = basic_info_with_what("AutoDeployResult");
+    info["details"]["stage"]["stageCode"] = code;
+    info["details"]["stars"] = m_stars;
+    callback(AsstMsg::SubTaskExtraInfo, info);
 }
 
 void asst::StageDropsTaskPlugin::drop_info_callback()

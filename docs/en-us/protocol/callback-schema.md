@@ -319,6 +319,9 @@ Todo
 
 #### Common `what` and `details` Field Values
 
+- `AutoDeployResult`  
+  Battle result recognized when `Fight` uses `current_map_only`, independent of drop statistics. Confirm a 3-star clear only if `details.stage.stageCode` matches the requested stage and `details.stars` is `3`.
+
 - `StageDrops`  
   Stage material drop information
 

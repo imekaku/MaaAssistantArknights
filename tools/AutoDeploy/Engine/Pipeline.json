@@ -1,0 +1,234 @@
+{
+    "LastOrCurBattleBegin": {
+        "Doc": "本进程的 Fight 仅用于选关和调用倍率插件。禁止回到上次作战或进入终端。",
+        "baseTask": "#none",
+        "algorithm": "JustReturn"
+    },
+    "FightBegin": {
+        "baseTask": "#none",
+        "algorithm": "JustReturn",
+        "next": ["ADOffline", "ADDetails", "ADClick", "ADRight"]
+    },
+    "ADOffline": {
+        "baseTask": "OfflineConfirm",
+        "template": "OfflineConfirm.png",
+        "action": "Stop",
+        "next": []
+    },
+    "ADDetails": {
+        "baseTask": "BattleStartPreFlag",
+        "preDelay": 0,
+        "postDelay": 0,
+        "next": ["ADOffline", "ADVerified", "ADDismiss"]
+    },
+    "ADDismiss": {
+        "baseTask": "ADDetails",
+        "action": "ClickRect",
+        "specificRect": [600, 100, 20, 20],
+        "maxTimes": 2,
+        "postDelay": 500,
+        "next": ["FightBegin"]
+    },
+    "ADClick": {
+        "baseTask": "ClickStageName",
+        "roi": [0, 70, 1280, 620],
+        "fullMatch": true,
+        "cache": false,
+        "postDelay": 500,
+        "next": ["ADOffline", "ADOpened"]
+    },
+    "ADRight": {
+        "baseTask": "ChapterSlowlySwipeToTheRight",
+        "maxTimes": 10,
+        "next": ["ADOffline", "ADClick", "#self"],
+        "exceededNext": ["ADLeft"]
+    },
+    "ADLeft": {
+        "baseTask": "ChapterSlowlySwipeToTheLeft",
+        "maxTimes": 20,
+        "next": ["ADOffline", "ADClick", "#self"],
+        "exceededNext": []
+    },
+    "ADOpened": {
+        "baseTask": "ADDetails",
+        "next": ["ADOffline", "ADVerified"]
+    },
+    "ADVerified": {
+        "baseTask": "ClickedCorrectStage",
+        "fullMatch": true,
+        "cache": false,
+        "next": ["ADOffline", "ADEnabled", "ADEnable"]
+    },
+    "ADEnable": {
+        "baseTask": "UsePrts",
+        "template": "UsePrts.png",
+        "maxTimes": 2,
+        "exceededNext": [],
+        "next": ["ADOffline", "ADEnabled", "#self"]
+    },
+    "ADEnabled": {
+        "baseTask": "UsePrtsSuccessCheck",
+        "template": "UsePrtsSuccess.png",
+        "next": ["ADOffline", "ADPrepareStartButton1"]
+    },
+    "ADPrepareStartButton1": {
+        "Doc": "StartButton1 后缀触发官方 FightTimesTaskPlugin 调整倍率。此处只识别，绝不点击。",
+        "baseTask": "StartButton1",
+        "action": "DoNothing",
+        "reduceOtherTimes": [],
+        "exceededNext": [],
+        "postDelay": 0,
+        "next": ["ADOffline", "ADSeriesIcon"]
+    },
+    "ADSeriesIcon": {
+        "baseTask": "FightSeries-Icon",
+        "template": "FightSeries-Icon.png",
+        "cache": false,
+        "next": []
+    },
+    "ADRecheck": {
+        "Doc": "仅在程序收到上述倍率插件和图标回调后才单独提交此 Custom 任务。",
+        "baseTask": "ADVerified",
+        "next": ["ADOffline", "ADReady"]
+    },
+    "ADReady": {
+        "baseTask": "ADEnabled",
+        "template": "UsePrtsSuccess.png",
+        "next": ["ADOffline", "ADOne"]
+    },
+    "ADOne": {
+        "Doc": "程序根据 ADSeriesIcon 的实际坐标设置 roi，防止插件在无法识别倍率时默认按一次开战。",
+        "baseTask": "NumberOcrReplace",
+        "text": ["1"],
+        "fullMatch": true,
+        "withoutDet": true,
+        "cache": false,
+        "binThreshold": [0, 255],
+        "next": ["ADOffline", "ADStart"]
+    },
+    "ADStart": {
+        "baseTask": "StartButton1",
+        "action": "ClickSelf",
+        "maxTimes": 1,
+        "reduceOtherTimes": [],
+        "exceededNext": [],
+        "next": ["ADOffline", "ADMedicine", "ADStone", "ADNoStone", "ADConfirm"]
+    },
+    "ADMedicine": {
+        "baseTask": "UseMedicine",
+        "template": "UseMedicine.png",
+        "action": "Stop",
+        "next": []
+    },
+    "ADStone": {
+        "baseTask": "UseStone",
+        "template": "UseStone.png",
+        "action": "Stop",
+        "next": []
+    },
+    "ADNoStone": {
+        "baseTask": "NoStone",
+        "template": "NoStone.png",
+        "action": "Stop",
+        "next": []
+    },
+    "ADConfirm": {
+        "baseTask": "StartButton2",
+        "template": ["StartButton2.png", "StartButton2Adverse.png"],
+        "maxTimes": 1,
+        "reduceOtherTimes": [],
+        "postDelay": 2000,
+        "next": ["ADWait"]
+    },
+    "ADWait": {
+        "algorithm": "JustReturn",
+        "postDelay": 2000,
+        "maxTimes": 360,
+        "next": ["ADOffline", "ADEnd", "ADFailed", "ADPrtsError", "ADLevelUp", "#self"],
+        "exceededNext": ["ADTimeout"]
+    },
+    "ADTimeout": {
+        "algorithm": "JustReturn",
+        "action": "Stop"
+    },
+    "ADLevelUp": {
+        "baseTask": "CheckLevelUp",
+        "template": "CheckLevelUp.png",
+        "maxTimes": 3,
+        "next": ["ADWait"]
+    },
+    "ADPrtsError": {
+        "baseTask": "PrtsErrorConfirm",
+        "template": "PrtsErrorConfirm.png",
+        "next": ["ADOffline", "ADAbandon", "ADLost"]
+    },
+    "ADLost": {
+        "baseTask": "OfflineConfirmAfterBattle",
+        "template": "PopupConfirm.png",
+        "action": "Stop",
+        "next": []
+    },
+    "ADAbandon": {
+        "baseTask": "AbandonAction",
+        "template": "AbandonAction.png",
+        "reduceOtherTimes": [],
+        "next": ["ADOffline", "ADFailed", "ADEnd", "ADReturned"]
+    },
+    "ADFailed": {
+        "baseTask": "FightMissionFailed",
+        "next": ["ADOffline", "ADEnd", "ADReturned"],
+        "exceededNext": [],
+        "onErrorNext": []
+    },
+    "ADEnd": {
+        "baseTask": "EndOfAction",
+        "template": "EndOfAction.png",
+        "postDelay": 3500,
+        "next": ["ADOffline", "ADResult"],
+        "onErrorNext": ["ADOffline", "ADSettle"]
+    },
+    "ADResult": {
+        "Doc": "核对结算编号时保留活动关，不使用掉落统计的关卡排除规则。",
+        "baseTask": "StageDrops-StageName",
+        "withoutDet": true,
+        "fullMatch": true,
+        "cache": false,
+        "ocrReplace": [
+            ["—{1,2}", "-"],
+            ["-[IiLl\\|]", "-1"],
+            ["(-\\d+)[Oo]", "${1}0"],
+            ["^Ap-", "AP-"],
+            ["^Bl-", "BI-"]
+        ],
+        "next": ["ADOffline", "ADTwoStars", "ADThreeStars", "ADAdverse"],
+        "onErrorNext": ["ADOffline", "ADSettle"]
+    },
+    "ADTwoStars": {
+        "baseTask": "StageDrops-Stars-2",
+        "template": "StageDrops-Stars-2.png",
+        "next": ["ADOffline", "ADSettle"]
+    },
+    "ADThreeStars": {
+        "baseTask": "StageDrops-Stars-3",
+        "template": "StageDrops-Stars-3.png",
+        "next": ["ADOffline", "ADSettle"]
+    },
+    "ADAdverse": {
+        "baseTask": "StageDrops-Stars-Adverse",
+        "template": "StageDrops-Stars-Adverse.png",
+        "next": ["ADOffline", "ADSettle"]
+    },
+    "ADSettle": {
+        "baseTask": "EndOfAction",
+        "template": "EndOfAction.png",
+        "action": "ClickRect",
+        "specificRect": [1000, 20, 270, 50],
+        "postDelay": 500,
+        "maxTimes": 10,
+        "next": ["ADOffline", "ADReturned", "#self"]
+    },
+    "ADReturned": {
+        "baseTask": "BattleStartPreFlag",
+        "next": []
+    }
+}

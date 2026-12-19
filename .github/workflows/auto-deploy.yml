@@ -1,0 +1,48 @@
+name: AutoDeploy for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [auto-fight]
+    paths:
+      - "tools/AutoDeploy/**"
+      - ".github/workflows/auto-deploy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/AutoDeploy
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Check settings and battle results
+        run: dotnet run --project tools/AutoDeploy/Tests/Checks.csproj
+      - name: Publish single executable
+        run: dotnet publish tools/AutoDeploy/AutoDeploy.csproj -c Release -r win-x64 -o build/AutoDeploy/win-x64
+      - name: Check window startup without a game or emulator
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem build/AutoDeploy/win-x64 -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'AutoDeploy.exe') { throw 'Expected a single AutoDeploy.exe' }
+          $app = Start-Process -FilePath $files[0].FullName -PassThru
+          try {
+            if (!$app.WaitForInputIdle(30000)) { throw 'Window startup timed out' }
+            $app.Refresh()
+            if ($app.MainWindowTitle -ne '代理指挥助手') { throw 'Unexpected main window' }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) { throw 'Window shutdown failed' }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AutoDeploy-win-x64
+          path: build/AutoDeploy/win-x64/AutoDeploy.exe
+          if-no-files-found: error
+          compression-level: 0

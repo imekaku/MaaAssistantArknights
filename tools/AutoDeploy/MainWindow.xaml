@@ -13,6 +13,7 @@
     FontFamily="Microsoft YaHei UI"
     FontSize="14"
     Foreground="#1C293B"
+    Icon="AutoDeploy.ico"
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen">
     <Window.Resources>

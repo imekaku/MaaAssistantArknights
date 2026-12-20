@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>AutoDeploy.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -18,6 +19,7 @@
   <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.0" />
     <Compile Remove="Tests/**/*.cs" />
+    <Resource Include="$(ApplicationIcon)" />
     <EmbeddedResource Include="Engine/Pipeline.json" LogicalName="AutoDeploy.Pipeline.json" />
   </ItemGroup>
   <Target Name="CheckWindowsTarget" BeforeTargets="PrepareForBuild">

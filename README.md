@@ -8,7 +8,9 @@
 
 ## 构建
 
-安装 .NET 10 SDK，打开 `AutoDeploy.slnx` 或在仓库根目录运行：
+安装 .NET 10 SDK 后，在仓库根目录运行 `sh build.sh` 即可编译并打包。默认生成 `build/AutoDeploy/win-x64/AutoDeploy.exe`，完成后会打印 EXE 和所在目录的绝对路径。构建 Windows ARM64 版用 `sh build.sh win-arm64`。
+
+也可以打开 `AutoDeploy.slnx`，或分别运行以下命令进行开发构建、自检和发布：
 
 ```shell
 dotnet build

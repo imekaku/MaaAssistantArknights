@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="tools/AutoDeploy/AutoDeploy.csproj" />
+  <Project Path="tools/AutoDeploy/Tests/Checks.csproj" />
+</Solution>

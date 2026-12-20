@@ -22,67 +22,160 @@ namespace AutoDeploy;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<Row> _rows = [];
+    private readonly EmulatorConnection _connection = new();
+    private CancellationTokenSource? _detecting;
     private CancellationTokenSource? _run;
+    private bool _offerLaunch;
     private bool _closing;
+    private Settings Current => (Settings)DataContext;
 
     public MainWindow()
     {
         InitializeComponent();
-        Client.ItemsSource = new[] { "官服", "B 服", "美服", "日服", "韩服", "繁中服" };
+        if (Settings.BundledDirectory != null)
+        {
+            CoreFolder.Visibility = Visibility.Collapsed;
+        }
+
+        Client.ItemsSource = Settings.Clients;
         Touch.ItemsSource = Settings.TouchModes;
         Preset.ItemsSource = new[] { "General", "BlueStacks", "MuMuEmulator12", "LDPlayer", "Androws", "AVD", "Nox", "XYAZ", "WSA", "Compatible", "SecondResolution", "MuMuArm", "ModAVD", "ARPS" };
         QueueList.ItemsSource = _rows;
-        var settings = Settings.Load();
-        ApplySettings(settings);
-        StageInput.Text = settings.Stages;
-        Preview();
-        Options.IsExpanded = !Settings.IsInstallation(settings.MaaDir) || string.IsNullOrEmpty(settings.Address) || string.IsNullOrEmpty(settings.AdbPath);
-        if (Options.IsExpanded)
+        DataContext = Settings.Load();
+        Loaded += async (_, _) =>
         {
-            Status.Text = "请选择 MAA 目录并检查连接设置。";
-        }
-
-        Loaded += (_, _) => StageInput.Focus();
+            Preview();
+            StageInput.Focus();
+            if (Current.AutoDetect)
+            {
+                await DetectAsync();
+            }
+        };
     }
 
-    private void ApplySettings(Settings settings)
+    private async void Detect(object sender, RoutedEventArgs e)
     {
-        MaaPath.Text = settings.MaaDir;
-        AdbPath.Text = settings.AdbPath;
-        Client.SelectedIndex = Math.Max(0, Array.IndexOf(Settings.Clients, settings.Client));
-        Address.Text = settings.Address;
-        Preset.Text = settings.Preset;
-        Touch.SelectedIndex = Math.Max(0, Array.IndexOf(Settings.TouchModes, settings.Touch));
-        AdbLite.IsChecked = settings.AdbLite;
+        if (_detecting != null)
+        {
+            _detecting.Cancel();
+            return;
+        }
+
+        await DetectAsync(refresh: true);
     }
 
-    private Settings ReadSettings() => new()
+    private void ResetDetection()
     {
-        MaaDir = MaaPath.Text.Trim().Trim('"'),
-        AdbPath = AdbPath.Text.Trim(),
-        Address = Address.Text.Trim().Replace('：', ':'),
-        Preset = Preset.Text.Trim(),
-        Client = Settings.Clients[Client.SelectedIndex],
-        Touch = Settings.TouchModes[Touch.SelectedIndex],
-        AdbLite = AdbLite.IsChecked == true,
-        Stages = StageInput.Text,
-    };
+        _offerLaunch = false;
+        DetectButton.Content = "检测连接";
+        TargetPicker.Visibility = Visibility.Collapsed;
+        TargetPicker.ItemsSource = null;
+    }
 
-    private void ConnectionChanged(object sender, RoutedEventArgs e)
+    private async void ChangeDetection(object sender, RoutedEventArgs e)
     {
-        if (Address != null)
+        ResetDetection();
+        if (Current.AutoDetect && (sender == AutoDetect || Current.AutoStartLdPlayer))
         {
-            ConnectionLabel.Text = $"{Client.SelectedItem}   ·   {(string.IsNullOrWhiteSpace(Address.Text) ? "未设置地址" : Address.Text)}";
+            await DetectAsync();
         }
+        else
+        {
+            Status.Text = Current.AutoDetect ? "已关闭雷电自动启动。" : "将使用手动连接设置。";
+        }
+    }
+
+    private async void SelectTarget(object sender, RoutedEventArgs e)
+    {
+        if (TargetPicker.SelectedItem is Emulator selected)
+        {
+            await DetectAsync(selected);
+        }
+    }
+
+    private async Task<bool> DetectAsync(Emulator? target = null, bool refresh = false)
+    {
+        if (_detecting != null || _run != null)
+        {
+            return false;
+        }
+
+        using var detection = _detecting = new CancellationTokenSource();
+        var token = detection.Token;
+        var settings = Current with { };
+        var launchRequested = (settings.AutoDetect && settings.AutoStartLdPlayer) || (refresh && _offerLaunch) || target?.Launch == true;
+        ResetDetection();
+        DetectButton.Content = "取消连接";
+        Options.IsEnabled = RunButton.IsEnabled = false;
+        Status.Text = "正在检测模拟器…";
+        try
+        {
+            if (target == null)
+            {
+                var choices = await Task.Run(() => _connection.FindAsync(settings, token), token);
+                token.ThrowIfCancellationRequested();
+                if (choices.Count == 0)
+                {
+                    Status.Text = "未检测到模拟器。启动后点击 ｢检测连接｣，或手动配置 ADB。";
+                    return false;
+                }
+
+                target = Emulator.Select(choices, settings, refresh);
+                if (target == null)
+                {
+                    TargetPicker.ItemsSource = choices;
+                    TargetPicker.Visibility = Visibility.Visible;
+                    Status.Text = "请在上方选择要连接的模拟器实例。";
+                    return false;
+                }
+            }
+
+            if (target.Launch && !launchRequested)
+            {
+                _offerLaunch = true;
+                Status.Text = "已找到雷电模拟器，点击 ｢启动雷电｣ 即可启动并连接。";
+                return false;
+            }
+
+            Status.Text = target.Launch ? $"正在启动 {target.Name}，等待 ADB 就绪…" : $"正在连接 {target.Name} · {target.Address}…";
+            var connected = await Task.Run(() => _connection.ConnectAsync(target, token), token);
+            token.ThrowIfCancellationRequested();
+            DataContext = Current with { AdbPath = connected.AdbPath, Address = connected.Address, Preset = connected.Preset };
+            Status.Text = $"已连接 {connected.Name} · {connected.Address}，请在游戏中打开目标地图。";
+            // 刚启动的模拟器尚未进入地图，等用户确认画面后再开始。
+            return !target.Launch;
+        }
+        catch (OperationCanceledException)
+        {
+            Status.Text = "已取消连接。";
+        }
+        catch (Exception ex)
+        {
+            Status.Text = ex.Message;
+        }
+        finally
+        {
+            _detecting = null;
+            Options.IsEnabled = true;
+            DetectButton.Content = _offerLaunch ? "启动雷电" : "检测连接";
+            RunButton.IsEnabled = _rows.Any(row => Settings.IsStage(row.Stage));
+            if (_closing)
+            {
+                Close();
+            }
+        }
+
+        return false;
     }
 
     private void SelectMaa(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "选择官方 MAA 目录" };
+        var dialog = new OpenFolderDialog { Title = "选择包含 MaaCore.dll 和 resource 的目录" };
         if (dialog.ShowDialog(this) == true)
         {
-            MaaPath.Text = dialog.FolderName;
-            Import(sender, e);
+            ResetDetection();
+            var selected = Current with { MaaDir = dialog.FolderName };
+            DataContext = selected.ImportProfile() ?? selected;
         }
     }
 
@@ -91,15 +184,30 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog { Title = "选择模拟器使用的 ADB", Filter = "ADB 应用程序|*.exe" };
         if (dialog.ShowDialog(this) == true)
         {
-            AdbPath.Text = dialog.FileName;
+            ResetDetection();
+            DataContext = Current with { AdbPath = dialog.FileName, AutoDetect = false };
+            Status.Text = "将使用手动连接设置。";
         }
     }
 
     private void Import(object sender, RoutedEventArgs e)
     {
-        if (ReadSettings().ImportProfile() is { } settings)
+        var source = Current;
+        if (Settings.BundledDirectory != null)
         {
-            ApplySettings(settings);
+            var dialog = new OpenFolderDialog { Title = "选择要读取连接档案的 MAA 目录" };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            source = source with { MaaDir = dialog.FolderName };
+        }
+
+        if (source.ImportProfile() is { } settings)
+        {
+            ResetDetection();
+            DataContext = settings;
             Status.Text = "已读取 MAA 当前档案的连接设置。";
         }
         else
@@ -119,7 +227,7 @@ public partial class MainWindow : Window
     private void Preview()
     {
         _rows.Clear();
-        foreach (var stage in ReadSettings().ParseStages())
+        foreach (var stage in Settings.ParseStages(StageInput.Text))
         {
             var index = _rows.Count;
             var status = Settings.IsStage(stage)
@@ -130,9 +238,12 @@ public partial class MainWindow : Window
 
         Placeholder.Visibility = Empty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearButton.IsEnabled = StageInput.Text.Length > 0;
-        RunButton.IsEnabled = _rows.Any(row => row.Status.State == StageState.Waiting);
+        RunButton.IsEnabled = _detecting == null && _rows.Any(row => row.Status.State == StageState.Waiting);
         CountLabel.Text = $"共 {_rows.Count} 项";
-        Status.Text = RunButton.IsEnabled ? "准备就绪" : "请输入有效的关卡编号。";
+        if (_detecting == null && TargetPicker.Visibility != Visibility.Visible)
+        {
+            Status.Text = RunButton.IsEnabled ? "准备就绪" : "请输入有效的关卡编号。";
+        }
     }
 
     private void ClearInput(object sender, RoutedEventArgs e)
@@ -164,23 +275,39 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (TargetPicker.IsVisible)
+        {
+            Status.Text = "请先选择模拟器实例，确认游戏画面后再开始作战。";
+            return;
+        }
+
+        if (Current.AutoDetect && !await DetectAsync())
+        {
+            return;
+        }
+
         Settings settings;
         try
         {
             Preview();
-            settings = ReadSettings().Validate();
-            settings.Save();
+            if (!RunButton.IsEnabled)
+            {
+                return;
+            }
+
+            settings = Current.Validate();
+            Current.Save();
         }
         catch (Exception ex)
         {
-            Options.IsExpanded = true;
             Status.Text = ex.Message;
             return;
         }
 
         using var run = _run = new CancellationTokenSource();
         Options.IsExpanded = false;
-        Options.IsEnabled = StageInput.IsEnabled = ClearButton.IsEnabled = false;
+        TargetPicker.Visibility = Visibility.Collapsed;
+        DetectButton.IsEnabled = Options.IsEnabled = StageInput.IsEnabled = ClearButton.IsEnabled = false;
         RunButton.Content = "停止作战";
         try
         {
@@ -209,7 +336,7 @@ public partial class MainWindow : Window
 
             _run = null;
             RunButton.Content = "开始作战";
-            RunButton.IsEnabled = Options.IsEnabled = StageInput.IsEnabled = ClearButton.IsEnabled = true;
+            DetectButton.IsEnabled = RunButton.IsEnabled = Options.IsEnabled = StageInput.IsEnabled = ClearButton.IsEnabled = true;
             if (_closing)
             {
                 Close();
@@ -226,6 +353,13 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_detecting != null)
+        {
+            e.Cancel = _closing = true;
+            _detecting.Cancel();
+            return;
+        }
+
         if (_run != null)
         {
             e.Cancel = _closing = true;
@@ -235,7 +369,7 @@ public partial class MainWindow : Window
 
         try
         {
-            ReadSettings().Save();
+            Current.Save();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

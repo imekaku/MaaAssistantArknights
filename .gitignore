@@ -460,9 +460,11 @@ tools/RoguelikeRecruitmentTool/output
 # 链接检查缓存
 .lycheecache
 
-# MaaDeps
-MaaDeps
-src/MaaUtils/*
+# Existing local caches from full MAA checkouts
+/src/MaaUtils/
+/maa_rust/target/
+/maa_rust/Cargo.lock
+/maa_rust/**/*.png
 
 # ResourceUpdater workflow
 /original/*

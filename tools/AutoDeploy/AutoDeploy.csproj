@@ -7,7 +7,7 @@
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
     <Nullable>enable</Nullable>
@@ -16,7 +16,37 @@
     <Product>MAA 代理指挥助手</Product>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
     <Compile Remove="Tests/**/*.cs" />
     <EmbeddedResource Include="Engine/Pipeline.json" LogicalName="AutoDeploy.Pipeline.json" />
   </ItemGroup>
+  <Target Name="CheckWindowsTarget" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64'"
+           Text="AutoDeploy supports win-x64 and win-arm64 only." />
+  </Target>
+  <!-- MaaCore 要求 DLL 和识别资源在磁盘上，交给 .NET 单文件宿主统一解压并复用。 -->
+  <Target Name="BundleRuntime" AfterTargets="PrepareForBundle">
+    <PropertyGroup>
+      <MaaVersion>v6.23.5</MaaVersion>
+      <MaaRuntimeDir>$(IntermediateOutputPath)MaaRuntime/</MaaRuntimeDir>
+      <Archive>MAA-$(MaaVersion)-$(RuntimeIdentifier).zip</Archive>
+      <Digest Condition="'$(RuntimeIdentifier)' == 'win-x64'">2e23909b91a0aba7a1105727d06cd13cc208b0db74655a80834f0aa818df725b</Digest>
+      <Digest Condition="'$(RuntimeIdentifier)' == 'win-arm64'">0ead640e113d233f38c6a8ae380528679b0f9ddf09d83b605fa37312c7b7e0db</Digest>
+    </PropertyGroup>
+    <DownloadFile SourceUrl="https://github.com/MaaAssistantArknights/MaaAssistantArknights/releases/download/$(MaaVersion)/$(Archive)"
+                  DestinationFolder="$(BaseIntermediateOutputPath)" DestinationFileName="$(Archive)"
+                  Condition="!Exists('$(BaseIntermediateOutputPath)$(Archive)')" />
+    <VerifyFileHash File="$(BaseIntermediateOutputPath)$(Archive)" Hash="$(Digest)" Algorithm="SHA256" />
+    <RemoveDir Directories="$(MaaRuntimeDir)" />
+    <Unzip SourceFiles="$(BaseIntermediateOutputPath)$(Archive)" DestinationFolder="$(MaaRuntimeDir)"
+           Include="MaaCore.dll;MaaUtils.dll;MaaAdbControlUnit.dll;*_maa.dll;resource/*.json;resource/**/*"
+           Exclude="resource/platform_diff/**;resource/copilot/**;resource/custom_infrast/**;resource/Arknights-Tile-Pos/*-*.json" />
+    <Error Condition="!Exists('$(MaaRuntimeDir)MaaCore.dll') or !Exists('$(MaaRuntimeDir)resource/config.json') or !Exists('$(MaaRuntimeDir)resource/tasks/tasks.json') or !Exists('$(MaaRuntimeDir)resource/Arknights-Tile-Pos/overview.json')"
+           Text="The Windows MaaCore package is incomplete." />
+    <Copy SourceFiles="../../LICENSE;../../terms-of-service.md;README.md" DestinationFolder="$(MaaRuntimeDir)" />
+    <ItemGroup>
+      <_MaaRuntimeFile Include="$(MaaRuntimeDir)**/*" />
+      <FilesToBundle Include="@(_MaaRuntimeFile)" RelativePath="MaaRuntime/%(_MaaRuntimeFile.RecursiveDir)%(_MaaRuntimeFile.Filename)%(_MaaRuntimeFile.Extension)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -28,8 +28,7 @@ internal sealed class MaaCore : IDisposable
     public MaaCore(Settings settings, string dataDir)
     {
         var assembly = typeof(MaaCore).Assembly;
-        var filename = OperatingSystem.IsWindows() ? "MaaCore.dll" : OperatingSystem.IsMacOS() ? "libMaaCore.dylib" : "libMaaCore.so";
-        var library = NativeLibrary.Load(Path.Combine(settings.MaaDir, filename), assembly,
+        var library = NativeLibrary.Load(Path.Combine(settings.MaaDir, "MaaCore.dll"), assembly,
             DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.System32);
         NativeLibrary.SetDllImportResolver(assembly, (name, _, _) => name == "MaaCore" ? library : 0);
 
@@ -39,21 +38,10 @@ internal sealed class MaaCore : IDisposable
             throw new InvalidOperationException("无法初始化独立数据目录。");
         }
 
-        LoadResources(settings.MaaDir);
-        var cache = Path.Combine(settings.MaaDir, "cache");
-        if (Directory.Exists(Path.Combine(cache, "resource")))
-        {
-            LoadResources(cache);
-        }
-
+        LoadWithCache(settings.MaaDir, "");
         if (settings.Client is not ("Official" or "Bilibili"))
         {
-            var global = Path.Combine("resource", "global", settings.Client);
-            LoadResources(Path.Combine(settings.MaaDir, global));
-            if (Directory.Exists(Path.Combine(cache, global, "resource")))
-            {
-                LoadResources(Path.Combine(cache, global));
-            }
+            LoadWithCache(settings.MaaDir, Path.Combine("resource", "global", settings.Client));
         }
 
         _callback = (type, data, _) => _events.Writer.TryWrite((type, Marshal.PtrToStringUTF8(data) ?? "{}"));
@@ -61,6 +49,16 @@ internal sealed class MaaCore : IDisposable
         if (_handle == 0)
         {
             throw new InvalidOperationException("无法创建 MaaCore 实例。");
+        }
+    }
+
+    private static void LoadWithCache(string root, string relativePath)
+    {
+        LoadResources(Path.Combine(root, relativePath));
+        var cache = Path.Combine(root, "cache", relativePath);
+        if (Directory.Exists(Path.Combine(cache, "resource")))
+        {
+            LoadResources(cache);
         }
     }
 
@@ -105,10 +103,12 @@ internal sealed class MaaCore : IDisposable
         }
     }
 
+    internal int Append(string type, string parameters) => AsstAppendTask(_handle, type, parameters);
+
     public async Task<bool> RunAsync(string type, string parameters, Action<string, JsonNode?> onEvent, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var id = AsstAppendTask(_handle, type, parameters);
+        var id = Append(type, parameters);
         if (id == 0 || AsstStart(_handle) == 0)
         {
             throw new InvalidOperationException($"无法启动 {type}，请检查内核和资源版本。");

@@ -4,9 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [auto-fight]
-    paths:
-      - "tools/AutoDeploy/**"
-      - ".github/workflows/auto-deploy.yml"
+  pull_request:
+    branches: [auto-fight]
 
 permissions:
   contents: read
@@ -14,35 +13,58 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        rid: [win-x64, win-arm64]
+    env:
+      OUTPUT_DIR: build/AutoDeploy/${{ matrix.rid }}
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: tools/AutoDeploy
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Check settings and battle results
-        run: dotnet run --project tools/AutoDeploy/Tests/Checks.csproj
-      - name: Publish single executable
-        run: dotnet publish tools/AutoDeploy/AutoDeploy.csproj -c Release -r win-x64 -o build/AutoDeploy/win-x64
-      - name: Check window startup without a game or emulator
-        shell: pwsh
+      - name: Publish one executable with Windows MaaCore
         run: |
-          $files = @(Get-ChildItem build/AutoDeploy/win-x64 -File)
-          if ($files.Count -ne 1 -or $files[0].Name -ne 'AutoDeploy.exe') { throw 'Expected a single AutoDeploy.exe' }
-          $app = Start-Process -FilePath $files[0].FullName -PassThru
+          dotnet publish tools/AutoDeploy/AutoDeploy.csproj -c Release -r ${{ matrix.rid }} -o $env:OUTPUT_DIR
+          if (@(Get-ChildItem -Force $env:OUTPUT_DIR).Count -ne 1) { throw 'Expected a single executable' }
+      - name: Check standalone extraction and window startup
+        if: matrix.rid == 'win-x64'
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR = Join-Path $env:RUNNER_TEMP 'AutoDeploy extraction'
+          $app = Start-Process -FilePath "$env:OUTPUT_DIR/AutoDeploy.exe" -PassThru
           try {
-            if (!$app.WaitForInputIdle(30000)) { throw 'Window startup timed out' }
+            if (!$app.WaitForInputIdle(90000)) { throw 'Window startup timed out' }
             $app.Refresh()
             if ($app.MainWindowTitle -ne '代理指挥助手') { throw 'Unexpected main window' }
+            $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $property = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
+            $scope = [System.Windows.Automation.TreeScope]::Descendants
+            $stageInput = $window.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, 'StageInput'))
+            if (!$stageInput.Current.IsEnabled -or $stageInput.Current.IsOffscreen) { throw 'Stage input is unavailable' }
+            $detect = $window.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, 'DetectButton'))
+            if (!$detect.Current.IsEnabled -or $detect.Current.IsOffscreen) { throw 'Emulator detection is unavailable' }
+            $options = $window.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, 'Options'))
+            $pattern = $options.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+            if ($pattern.Current.ExpandCollapseState -ne 'Collapsed') { throw 'Connection settings opened automatically' }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) { throw 'Window shutdown failed' }
+            $settings = Get-Content -Raw "$env:LOCALAPPDATA/MAA-AutoDeploy/settings.json" | ConvertFrom-Json
+            if (!$settings.AutoDetect -or !$settings.AutoStartLdPlayer) { throw 'Automatic connection is disabled on first launch' }
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
+          $core = @(Get-ChildItem $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR -Recurse -File -Filter MaaCore.dll)
+          if ($core.Count -ne 1 -or $core[0].Directory.Name -ne 'MaaRuntime') { throw 'No embedded runtime' }
+          "MAA_RUNTIME=$($core[0].DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Check emulator detection and enqueue native tasks with the extracted core
+        if: matrix.rid == 'win-x64'
+        run: dotnet run --project tools/AutoDeploy/Tests/Checks.csproj -- $env:MAA_RUNTIME
       - uses: actions/upload-artifact@v7
         with:
-          name: AutoDeploy-win-x64
-          path: build/AutoDeploy/win-x64/AutoDeploy.exe
+          name: AutoDeploy-${{ matrix.rid }}
+          path: ${{ env.OUTPUT_DIR }}/AutoDeploy.exe
           if-no-files-found: error
           compression-level: 0

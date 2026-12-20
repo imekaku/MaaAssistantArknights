@@ -1,4 +1,3 @@
-# Visual Studio generated .editorconfig file with C++ settings.
 root = true
 
 [*]
@@ -7,9 +6,11 @@ insert_final_newline = true
 charset = utf-8
 end_of_line = lf
 
-[*.json]
-
+[*.{cs,xaml,json}]
 indent_size = 4
 
-[*.makefile]
-indent_style = tab
+[*.{cs,xaml}]
+end_of_line = crlf
+
+[*.{csproj,slnx,yml,yaml}]
+indent_size = 2

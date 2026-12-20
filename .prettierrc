@@ -7,7 +7,7 @@
     "endOfLine": "auto",
     "overrides": [
         {
-            "files": [".clang-format", "**/*.yml", "**/*.yaml"],
+            "files": ["**/*.yml", "**/*.yaml"],
             "options": {
                 "parser": "yaml",
                 "tabWidth": 2

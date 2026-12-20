@@ -29,22 +29,35 @@ internal sealed record Update(int Index, string Text, StageState State = StageSt
 
 internal sealed class BattleQueue(Action<Update> report)
 {
-    private const string Prepare = """{"stage":"","times":1,"series":1,"medicine":0,"stone":0,"medicine_expire_days":0}""";
-    private const string Battle = """{"task_names":["ADOffline","ADRecheck"]}""";
+    internal const string Prepare = """{"stage":"","times":1,"series":1,"medicine":0,"stone":0,"medicine_expire_days":0}""";
+    internal const string Battle = """{"task_names":["ADOffline","ADRecheck"]}""";
 
-    public async Task RunAsync(Settings settings, string dataDir, CancellationToken token)
+    internal static JsonObject ReadPipeline()
+    {
+        using var source = typeof(BattleQueue).Assembly.GetManifestResourceStream("AutoDeploy.Pipeline.json")!;
+        return JsonNode.Parse(source)!.AsObject();
+    }
+
+    internal static void SetStage(JsonObject pipeline, string stage)
+    {
+        foreach (var key in new[] { "ADClick", "ADVerified", "ADResult" })
+        {
+            pipeline[key]!["text"] = new JsonArray(stage);
+        }
+    }
+
+    public async Task RunAsync(Settings settings, CancellationToken token)
     {
         report(new(-1, "正在加载 MAA 资源…"));
-        using var core = new MaaCore(settings, dataDir);
+        using var core = new MaaCore(settings, Settings.DataDir);
         report(new(-1, $"正在连接 {settings.Address}…"));
         await core.ConnectAsync(settings, token);
-        using var source = typeof(BattleQueue).Assembly.GetManifestResourceStream("AutoDeploy.Pipeline.json")!;
-        var pipeline = JsonNode.Parse(source)!;
+        var pipeline = ReadPipeline();
         var overlay = Directory.CreateTempSubdirectory("MAA-AutoDeploy-");
         try
         {
             var tasks = overlay.CreateSubdirectory(Path.Combine("resource", "tasks"));
-            var stages = settings.ParseStages();
+            var stages = Settings.ParseStages(settings.Stages);
             string? loaded = null;
             for (var index = 0; index < stages.Length; index++)
             {
@@ -60,11 +73,7 @@ internal sealed class BattleQueue(Action<Update> report)
                 try
                 {
                     report(new(index, "在当前地图查找"));
-                    foreach (var key in new[] { "ADClick", "ADVerified", "ADResult" })
-                    {
-                        pipeline[key]!["text"] = new JsonArray(stage);
-                    }
-
+                    SetStage(pipeline, stage);
                     LoadPipeline();
                     var prepared = await core.RunAsync("Fight", Prepare, attempt.OnEvent, token);
                     if (!prepared || !attempt.Ready)

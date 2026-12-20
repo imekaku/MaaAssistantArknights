@@ -103,7 +103,7 @@ internal static class Worker
                 input.ReadLine();
                 stop.Cancel();
             });
-            await new BattleQueue(Report).RunAsync(settings, Settings.DataDir, stop.Token);
+            await new BattleQueue(Report).RunAsync(settings, stop.Token);
             return 0;
         }
         catch (OperationCanceledException)
@@ -114,8 +114,8 @@ internal static class Worker
         {
             var error = e switch
             {
-                BadImageFormatException => "MAA 和助手的架构不一致，请选用相同架构的版本。",
-                DllNotFoundException or EntryPointNotFoundException => "无法加载 MaaCore 或它的依赖，请选择完整的官方 MAA 目录。",
+                BadImageFormatException => "无法加载 MaaCore，请检查助手版本是否适合当前 Windows 架构。",
+                DllNotFoundException or EntryPointNotFoundException => "无法加载 MaaCore，请检查同架构的 Microsoft Visual C++ 运行库是否已安装。",
                 _ => e.Message,
             };
             Report(new(-1, error, StageState.Failed));
